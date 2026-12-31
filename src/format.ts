@@ -11,6 +11,11 @@ export const RangeLabels: Record<Range, string> = {
 
 const twoDigits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 const price = new Intl.NumberFormat("ja-JP", twoDigits);
+const per = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 0 });
+const eps = new Intl.NumberFormat("ja-JP", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 const signed = new Intl.NumberFormat("ja-JP", { ...twoDigits, signDisplay: "exceptZero" });
 const percent = new Intl.NumberFormat("ja-JP", {
   ...twoDigits,
@@ -42,9 +47,10 @@ const hourMinute = new Intl.DateTimeFormat("ja-JP", {
 // 取得した時刻は、見ている人の時間で表示する
 const localDateTime = new Intl.DateTimeFormat("ja-JP", minutes);
 
-export const formatPrice = (value: number) =>
-  `${value < 0 ? "-" : ""}$${price.format(Math.abs(value))}`;
-export const formatRatio = (value: number) => `${price.format(value)}倍`;
+export const formatPrice = (value: number) => `$${price.format(value)}`;
+export const formatPer = (value: number) => `${per.format(value)}倍`;
+export const formatEps = (value: number) =>
+  `${value < 0 ? "-" : ""}$${eps.format(Math.abs(value))}`;
 export const formatPercent = (value: number) => percent.format(value);
 export const formatSigned = (value: number) => signed.format(value);
 

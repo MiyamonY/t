@@ -4,8 +4,9 @@ import { fetchChart, fetchEps } from "./api.ts";
 import {
   formatFetchedAt,
   formatPercent,
+  formatEps,
+  formatPer,
   formatPrice,
-  formatRatio,
   formatSigned,
   RangeLabels,
 } from "./format.ts";
@@ -53,11 +54,11 @@ function Valuation({ symbol, price }: { symbol: string; price: number }) {
       <div>
         <dt>PER</dt>
         {/* 赤字のときは PER に意味がない */}
-        <dd>{eps !== null && eps > 0 ? formatRatio(price / eps) : "—"}</dd>
+        <dd>{eps !== null && eps > 0 ? formatPer(price / eps) : "—"}</dd>
       </div>
       <div>
         <dt>EPS</dt>
-        <dd>{eps === null ? "—" : formatPrice(eps)}</dd>
+        <dd>{eps === null ? "—" : formatEps(eps)}</dd>
       </div>
       {periodEnd && <div>{periodEnd.replaceAll("-", "/")} までの12ヶ月</div>}
     </dl>
