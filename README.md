@@ -20,4 +20,4 @@ Vite+ / React / Cloudflare Workers のプロジェクト。
 
 ## デプロイ
 
-`main` に push すると、Cloudflare の Workers Builds が https://example.com/ にデプロイする。GitHub Actions は検証だけを行う。
+`main` に push すると、Cloudflare の Workers Builds がデプロイする。GitHub Actions は検証だけを行う。
