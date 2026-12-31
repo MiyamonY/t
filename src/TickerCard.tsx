@@ -83,7 +83,7 @@ function Valuation({ symbol, price }: { symbol: string; price: number }) {
   if (state === "loading") return <p className="valuation">PER・EPS を読み込み中…</p>;
   if (state === "failed") return <p className="valuation">PER・EPS を取得できませんでした</p>;
 
-  const { eps, periodEnd } = state;
+  const { eps } = state;
   return (
     <dl className="valuation">
       <div>
@@ -95,7 +95,6 @@ function Valuation({ symbol, price }: { symbol: string; price: number }) {
         <dt>EPS</dt>
         <dd>{eps === null ? "—" : formatEps(eps)}</dd>
       </div>
-      {periodEnd && <div>{periodEnd.replaceAll("-", "/")} までの12ヶ月</div>}
     </dl>
   );
 }
