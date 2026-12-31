@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { Chart, Eps, Range, Ticker } from "../shared/api.ts";
+import { type ReactNode, useEffect, useState } from "react";
+import type { Chart, Eps, Holding, Range, Ticker } from "../shared/api.ts";
 import { fetchChart, fetchEps } from "./api.ts";
 import {
   formatFetchedAt,
@@ -7,6 +7,7 @@ import {
   formatEps,
   formatPer,
   formatPrice,
+  formatShares,
   formatSigned,
   RangeLabels,
 } from "./format.ts";
@@ -19,16 +20,50 @@ type Props = {
   onDelete: (symbol: string) => void;
 };
 
-/** 基準の値からの騰落 */
-function Change({ chart }: { chart: Chart }) {
-  const diff = chart.price - chart.basePrice;
+/** base からの増減。children はその説明 */
+function Delta({ diff, base, children }: { diff: number; base: number; children: ReactNode }) {
   const direction = diff > 0 ? "up" : diff < 0 ? "down" : "flat";
   const mark = { up: "▲ ", down: "▼ ", flat: "" }[direction];
   return (
     <p className={`change ${direction}`}>
-      {`${mark}${formatSigned(diff)} (${formatPercent(diff / chart.basePrice)})`}
-      <span>{chart.range === "1d" ? "前日比" : RangeLabels[chart.range]}</span>
+      {`${mark}${formatSigned(diff)}${base > 0 ? ` (${formatPercent(diff / base)})` : ""}`}
+      <span>{children}</span>
     </p>
+  );
+}
+
+/** 基準の値からの騰落 */
+function Change({ chart }: { chart: Chart }) {
+  return (
+    <Delta diff={chart.price - chart.basePrice} base={chart.basePrice}>
+      {chart.range === "1d" ? "前日比" : RangeLabels[chart.range]}
+    </Delta>
+  );
+}
+
+/** 保有数量・取得単価・評価損益 */
+function Position({ holding, price }: { holding: Holding; price: number }) {
+  const { shares, averageCost } = holding;
+  return (
+    <div className="position">
+      <dl className="valuation">
+        <div>
+          <dt>保有</dt>
+          <dd>{formatShares(shares)}</dd>
+        </div>
+        <div>
+          <dt>取得単価</dt>
+          <dd>{formatPrice(averageCost)}</dd>
+        </div>
+        <div>
+          <dt>評価額</dt>
+          <dd>{formatPrice(shares * price)}</dd>
+        </div>
+      </dl>
+      <Delta diff={shares * (price - averageCost)} base={shares * averageCost}>
+        評価損益
+      </Delta>
+    </div>
   );
 }
 
@@ -66,7 +101,7 @@ function Valuation({ symbol, price }: { symbol: string; price: number }) {
 }
 
 function TickerCard({ ticker, range, onHeldChange, onDelete }: Props) {
-  const { symbol, name, held } = ticker;
+  const { symbol, name, held, holding } = ticker;
   const [chart, setChart] = useState<Chart | null>(null);
   const [failure, setFailure] = useState<{ range: Range; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -136,7 +171,8 @@ function TickerCard({ ticker, range, onHeldChange, onDelete }: Props) {
           </p>
           <Change chart={chart} />
           <Valuation symbol={symbol} price={chart.price} />
-          <PriceChart chart={chart} />
+          {holding && <Position holding={holding} price={chart.price} />}
+          <PriceChart chart={chart} averageCost={holding?.averageCost ?? null} />
         </div>
       ) : (
         <p className="message">{chart ? "この期間の株価がありません" : "読み込み中…"}</p>

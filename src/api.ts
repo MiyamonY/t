@@ -1,4 +1,4 @@
-import type { ApiError, Chart, Eps, Range, Ticker } from "../shared/api.ts";
+import type { ApiError, Chart, Eps, ImportedHolding, Range, Ticker } from "../shared/api.ts";
 
 const request = async (path: string, init?: RequestInit) => {
   const response = await fetch(path, init);
@@ -16,14 +16,19 @@ export const fetchTickers = async () => (await (await request("/api/tickers")).j
 export const addTicker = async (symbol: string) =>
   (await (await request(tickerPath(symbol), { method: "PUT" })).json()) as Ticker;
 
+const sendJson = (path: string, method: string, body: unknown) =>
+  request(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
 export const updateHeld = async (symbol: string, held: boolean) =>
-  (await (
-    await request(tickerPath(symbol), {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ held }),
-    })
-  ).json()) as Ticker;
+  (await (await sendJson(tickerPath(symbol), "PATCH", { held })).json()) as Ticker;
+
+/** 保有株を置き換え、更新後の全銘柄を返す */
+export const importHoldings = async (holdings: ImportedHolding[]) =>
+  (await (await sendJson("/api/holdings", "PUT", holdings)).json()) as Ticker[];
 
 export const deleteTicker = async (symbol: string) => {
   await request(tickerPath(symbol), { method: "DELETE" });

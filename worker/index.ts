@@ -1,6 +1,7 @@
 import { type ApiError, type Range, Ranges, type Ticker } from "../shared/api.ts";
 import { loadChart } from "./charts.ts";
 import { loadEps, refreshStaleEps } from "./eps.ts";
+import { parseHoldings, saveHoldings } from "./holdings.ts";
 import { fetchYahooChart } from "./yahoo.ts";
 
 const SymbolPattern = /^[A-Z][A-Z0-9-]{0,9}$/;
@@ -22,13 +23,26 @@ const parseSymbol = (value: string) => {
   return SymbolPattern.test(symbol) ? symbol : null;
 };
 
-type TickerRow = Omit<Ticker, "held"> & { held: number };
+type TickerRow = {
+  symbol: string;
+  name: string;
+  held: number;
+  shares: number | null;
+  averageCost: number | null;
+};
 
-const toTicker = (row: TickerRow): Ticker => ({ ...row, held: row.held === 1 });
+const TickerColumns = "symbol, name, held, shares, average_cost AS averageCost";
+
+const toTicker = ({ symbol, name, held, shares, averageCost }: TickerRow): Ticker => ({
+  symbol,
+  name,
+  held: held === 1,
+  holding: held === 1 && shares !== null && averageCost !== null ? { shares, averageCost } : null,
+});
 
 const listTickers = async (env: Env) => {
   const { results } = await env.DB.prepare(
-    "SELECT symbol, name, held FROM tickers ORDER BY id",
+    `SELECT ${TickerColumns} FROM tickers ORDER BY id`,
   ).all<TickerRow>();
   return Response.json(results.map(toTicker));
 };
@@ -42,7 +56,7 @@ const addTicker = async (env: Env, symbol: string) => {
   const row = await env.DB.prepare(
     `INSERT INTO tickers (symbol, name) VALUES (?, ?)
      ON CONFLICT (symbol) DO UPDATE SET name = excluded.name
-     RETURNING symbol, name, held`,
+     RETURNING ${TickerColumns}`,
   )
     .bind(symbol, found.name)
     .first<TickerRow>();
@@ -56,11 +70,19 @@ const updateTicker = async (env: Env, symbol: string, request: Request) => {
     return errorResponse(400, "保有状態が正しくありません");
   }
   const row = await env.DB.prepare(
-    "UPDATE tickers SET held = ? WHERE symbol = ? RETURNING symbol, name, held",
+    `UPDATE tickers SET held = ? WHERE symbol = ? RETURNING ${TickerColumns}`,
   )
     .bind(body.held ? 1 : 0, symbol)
     .first<TickerRow>();
   return row ? Response.json(toTicker(row)) : errorResponse(404, `${symbol} は登録されていません`);
+};
+
+const importHoldings = async (env: Env, request: Request) => {
+  const body = await request.json().catch(() => null);
+  const holdings = parseHoldings(body, (symbol) => SymbolPattern.test(symbol));
+  if (!holdings) return errorResponse(400, "保有株の内容が正しくありません");
+  await saveHoldings(env.DB, holdings);
+  return listTickers(env);
 };
 
 const deleteTicker = async (env: Env, symbol: string) => {
@@ -88,6 +110,7 @@ const route = async (request: Request, env: Env) => {
   }
 
   if (url.pathname === "/api/tickers" && method === "GET") return listTickers(env);
+  if (url.pathname === "/api/holdings" && method === "PUT") return importHoldings(env, request);
 
   const match = /^\/api\/(tickers|charts|eps)\/([^/]+)$/.exec(url.pathname);
   if (match) {

@@ -3,8 +3,20 @@
 export const Ranges = ["5y", "1y", "3mo", "1mo", "7d", "1d"] as const;
 export type Range = (typeof Ranges)[number];
 
-/** held は保有中かどうか */
-export type Ticker = { symbol: string; name: string; held: boolean };
+/** averageCost は 1 株あたりの平均取得単価(米ドル) */
+export type Holding = { shares: number; averageCost: number };
+
+export type Ticker = {
+  symbol: string;
+  name: string;
+  /** 保有中かどうか */
+  held: boolean;
+  /** 保有中で、CSV から取り込んでいるときだけある */
+  holding: Holding | null;
+};
+
+/** CSV から取り込む保有株 */
+export type ImportedHolding = Holding & { symbol: string; name: string };
 
 /** time は UNIX 時間(秒) */
 export type PricePoint = { time: number; price: number };

@@ -1,7 +1,8 @@
-import { type SubmitEvent, useEffect, useState } from "react";
+import { type ChangeEvent, type SubmitEvent, useEffect, useState } from "react";
 import { type Range, Ranges, type Ticker } from "../shared/api.ts";
-import { addTicker, deleteTicker, fetchTickers, updateHeld } from "./api.ts";
+import { addTicker, deleteTicker, fetchTickers, importHoldings, updateHeld } from "./api.ts";
 import { RangeLabels } from "./format.ts";
+import { parseHoldingsCsv } from "./holdingsCsv.ts";
 import TickerCard from "./TickerCard.tsx";
 
 const toMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -11,6 +12,8 @@ function App() {
   const [range, setRange] = useState<Range>("1y");
   const [input, setInput] = useState("");
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,6 +36,24 @@ function App() {
       setError(toMessage(reason));
     } finally {
       setAdding(false);
+    }
+  };
+
+  const importCsv = async (event: ChangeEvent<HTMLInputElement>) => {
+    const { files } = event.target;
+    const file = files?.[0];
+    if (!file) return;
+    setImporting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const holdings = parseHoldingsCsv(await file.arrayBuffer());
+      setTickers(await importHoldings(holdings));
+      setNotice(`${holdings.length} 銘柄の保有株を取り込みました`);
+    } catch (reason) {
+      setError(toMessage(reason));
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -108,7 +129,23 @@ function App() {
             {adding ? "追加中…" : "追加"}
           </button>
         </form>
+        <label className="import">
+          <input
+            // 同じファイルをもう一度選べるよう、取り込むたびに作り直す
+            key={String(importing)}
+            type="file"
+            accept=".csv,text/csv"
+            disabled={importing}
+            onChange={(event) => void importCsv(event)}
+          />
+          {importing ? "取り込み中…" : "保有株の CSV を取り込む"}
+        </label>
       </div>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

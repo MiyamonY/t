@@ -64,7 +64,8 @@ h1 {
 }
 
 .ranges legend,
-.ranges input {
+.ranges input,
+.import input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -119,6 +120,29 @@ form button,
 form button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.import {
+  position: relative;
+  padding: 6px 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.import:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.import:has(:focus-visible) {
+  outline: 2px solid var(--series);
+  outline-offset: 2px;
+}
+
+.notice {
+  margin-bottom: 16px;
 }
 
 .error {
@@ -281,6 +305,10 @@ form button:disabled {
   font-weight: 600;
 }
 
+.position .valuation {
+  margin-bottom: 0;
+}
+
 .chart {
   position: relative;
   height: 200px;
@@ -304,6 +332,21 @@ form button:disabled {
 
 .crosshair {
   stroke: var(--axis);
+}
+
+.cost {
+  stroke: var(--text-sub);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+/* 株価の線と重なっても読めるように縁取る */
+.chart .cost-label {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .line {

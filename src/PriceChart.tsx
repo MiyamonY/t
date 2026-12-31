@@ -3,6 +3,8 @@ import type { Chart } from "../shared/api.ts";
 import { formatAxisTime, formatPrice, formatTime, RangeLabels } from "./format.ts";
 
 const Height = 200;
+// 取得単価を含めると縦軸の幅がこの倍率より広がるときは、値動きが潰れるため範囲に含めない
+const MaxStretch = 4;
 const Margin = { top: 10, right: 8, bottom: 24, left: 52 };
 const PlotBottom = Height - Margin.bottom;
 
@@ -26,7 +28,13 @@ const niceTicks = (min: number, max: number) => {
   });
 };
 
-function PriceChart({ chart }: { chart: Chart }) {
+type Props = {
+  chart: Chart;
+  /** 平均取得単価。保有していなければ null */
+  averageCost: number | null;
+};
+
+function PriceChart({ chart, averageCost }: Props) {
   const { points, range, symbol } = chart;
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
@@ -39,8 +47,14 @@ function PriceChart({ chart }: { chart: Chart }) {
 
   const last = points.length - 1;
   const prices = points.map((point) => point.price);
-  const low = Math.min(...prices);
-  const high = Math.max(...prices);
+  const priceLow = Math.min(...prices);
+  const priceHigh = Math.max(...prices);
+  const costFits =
+    averageCost !== null &&
+    Math.max(priceHigh, averageCost) - Math.min(priceLow, averageCost) <=
+      (priceHigh - priceLow) * MaxStretch;
+  const low = costFits ? Math.min(priceLow, averageCost) : priceLow;
+  const high = costFits ? Math.max(priceHigh, averageCost) : priceHigh;
   // 値動きがないときに幅が 0 にならないようにする
   const padding = (high - low) * 0.06 || high * 0.01 || 1;
   const min = low - padding;
@@ -55,6 +69,16 @@ function PriceChart({ chart }: { chart: Chart }) {
   const line = points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.price)}`).join("");
   const area = `${line}L${x(last)},${PlotBottom}L${x(0)},${PlotBottom}Z`;
   const timeTicks = [0, 1, 2, 3].map((i) => Math.round((last * i) / 3));
+
+  const costY =
+    averageCost === null
+      ? 0
+      : costFits
+        ? y(averageCost)
+        : averageCost > max
+          ? Margin.top
+          : PlotBottom;
+  const costLabelY = costY < Margin.top + 16 ? costY + 14 : costY - 6;
 
   // 期間の切り替えで点が減ることがあるため、範囲内に収める
   const activeIndex = active === null ? null : Math.min(active, last);
@@ -114,7 +138,21 @@ function PriceChart({ chart }: { chart: Chart }) {
             </text>
           ))}
           <path className="area" d={area} />
+          {averageCost !== null && costFits && (
+            <line
+              className="cost"
+              x1={Margin.left}
+              x2={width - Margin.right}
+              y1={costY}
+              y2={costY}
+            />
+          )}
           <path className="line" d={line} />
+          {averageCost !== null && (
+            <text className="cost-label" x={Margin.left + 6} y={costLabelY}>
+              {`取得 ${formatPrice(averageCost)}${costFits ? "" : averageCost > max ? " ↑" : " ↓"}`}
+            </text>
+          )}
           {activeIndex !== null && activePoint && (
             <>
               <line

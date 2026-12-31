@@ -47,6 +47,8 @@ const hourMinute = new Intl.DateTimeFormat("ja-JP", {
 // 取得した時刻は、見ている人の時間で表示する
 const localDateTime = new Intl.DateTimeFormat("ja-JP", minutes);
 
+export const formatShares = (value: number) =>
+  `${value.toLocaleString("ja-JP", { maximumFractionDigits: 6 })}株`;
 export const formatPrice = (value: number) => `$${price.format(value)}`;
 export const formatPer = (value: number) => `${per.format(value)}倍`;
 export const formatEps = (value: number) =>
