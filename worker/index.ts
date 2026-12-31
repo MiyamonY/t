@@ -1,7 +1,15 @@
-import { type ApiError, type Range, Ranges, type Ticker } from "../shared/api.ts";
+import {
+  type ApiError,
+  type ExchangeRate,
+  type Range,
+  Ranges,
+  type Ticker,
+} from "../shared/api.ts";
 import { loadChart } from "./charts.ts";
 import { loadEps, refreshStaleEps } from "./eps.ts";
+import { loadUsdJpy } from "./exchangeRate.ts";
 import { parseHoldings, saveHoldings } from "./holdings.ts";
+import { sendHoldingsReport } from "./holdingsReport.ts";
 import { fetchYahooChart } from "./yahoo.ts";
 
 const SymbolPattern = /^[A-Z][A-Z0-9-]{0,9}$/;
@@ -40,12 +48,14 @@ const toTicker = ({ symbol, name, held, shares, averageCost }: TickerRow): Ticke
   holding: held === 1 && shares !== null && averageCost !== null ? { shares, averageCost } : null,
 });
 
-const listTickers = async (env: Env) => {
+const readTickers = async (env: Env) => {
   const { results } = await env.DB.prepare(
     `SELECT ${TickerColumns} FROM tickers ORDER BY id`,
   ).all<TickerRow>();
-  return Response.json(results.map(toTicker));
+  return results.map(toTicker);
 };
+
+const listTickers = async (env: Env) => Response.json(await readTickers(env));
 
 const addTicker = async (env: Env, symbol: string) => {
   const found = await fetchYahooChart(symbol, "1mo");
@@ -110,6 +120,9 @@ const route = async (request: Request, env: Env) => {
   }
 
   if (url.pathname === "/api/tickers" && method === "GET") return listTickers(env);
+  if (url.pathname === "/api/usd-jpy" && method === "GET") {
+    return Response.json({ rate: await loadUsdJpy(env.DB) } satisfies ExchangeRate);
+  }
   if (url.pathname === "/api/holdings" && method === "PUT") return importHoldings(env, request);
 
   const match = /^\/api\/(tickers|charts|eps)\/([^/]+)$/.exec(url.pathname);
@@ -140,7 +153,17 @@ export default {
     }
   },
 
-  async scheduled(_controller, env) {
-    await refreshStaleEps(env.DB, env.SEC_CONTACT);
+  async scheduled(controller, env) {
+    // cloudflare.config.ts の triggers と揃える
+    switch (controller.cron) {
+      case "*/5 11 * * *":
+        await refreshStaleEps(env.DB, env.SEC_CONTACT);
+        break;
+      case "0 22 * * *":
+        await sendHoldingsReport(env.DB, await readTickers(env), env.DISCORD_WEBHOOK_URL);
+        break;
+      default:
+        throw new Error(`${controller.cron} の処理がありません`);
+    }
   },
 } satisfies ExportedHandler<Env>;

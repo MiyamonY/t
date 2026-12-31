@@ -1,0 +1,157 @@
+import type { Chart, Range, Ticker } from "../shared/api.ts";
+import { renderChart } from "./chartImage.ts";
+import { loadChart } from "./charts.ts";
+import { loadUsdJpy } from "./exchangeRate.ts";
+
+// Discord が 1 つのメッセージで受け付ける埋め込みと添付ファイルの数
+const MaxEmbeds = 10;
+const Colors = { up: 0x0aac23, down: 0xdc3c3d };
+
+/** today は 1 日、quarter は 3 ヶ月のチャート。取得できなければ quarter は null */
+type Quote = { ticker: Ticker; today: Chart; quarter: Chart | null };
+
+type Embed = {
+  title: string;
+  description: string;
+  color: number;
+  image?: { url: string };
+  footer?: { text: string };
+};
+
+const number = (digits: number) =>
+  new Intl.NumberFormat("ja-JP", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const usd = number(2);
+const jpy = number(0);
+const dateFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  dateStyle: "medium",
+});
+
+const sign = (value: number) => (value > 0 ? "+" : value < 0 ? "-" : "");
+const mark = (value: number) => (value > 0 ? "▲" : value < 0 ? "▼" : "±");
+const signedUsd = (value: number) => `${sign(value)}$${usd.format(Math.abs(value))}`;
+const signedJpy = (value: number) => `${sign(value)}${jpy.format(Math.abs(value))}円`;
+const percent = (diff: number, base: number) =>
+  base > 0 ? ` (${sign(diff)}${usd.format(Math.abs((diff / base) * 100))}%)` : "";
+
+const change = (diff: number, base: number, usdJpy: number) =>
+  `${mark(diff)} ${signedUsd(diff)}${percent(diff, base)} / ${signedJpy(diff * usdJpy)}`;
+
+const colorOf = (diff: number) => (diff >= 0 ? Colors.up : Colors.down);
+const shares = ({ ticker }: Quote) => ticker.holding?.shares ?? 0;
+
+const summarize = (quotes: Quote[], failed: string[], usdJpy: number): Embed => {
+  const total = { value: 0, cost: 0, previous: 0 };
+  for (const quote of quotes) {
+    total.value += shares(quote) * quote.today.price;
+    total.cost += shares(quote) * (quote.ticker.holding?.averageCost ?? 0);
+    total.previous += shares(quote) * quote.today.basePrice;
+  }
+
+  const lines = [];
+  if (total.value > 0) {
+    lines.push(
+      `**評価損益 ${change(total.value - total.cost, total.cost, usdJpy)}**`,
+      `前日比 ${change(total.value - total.previous, total.previous, usdJpy)}`,
+      `評価額 $${usd.format(total.value)} / ${jpy.format(total.value * usdJpy)}円`,
+    );
+  }
+  if (failed.length > 0) lines.push(`取得できませんでした(合計に含みません): ${failed.join(", ")}`);
+  return {
+    title: `保有株 ${dateFormat.format(new Date())}`,
+    description: lines.join("\n"),
+    color: colorOf(total.value - total.cost),
+    footer: { text: `1ドル = ${usd.format(usdJpy)}円で換算 ・ グラフは3ヶ月、破線は取得単価` },
+  };
+};
+
+const describeQuote = async (quote: Quote, usdJpy: number) => {
+  const { ticker, today, quarter } = quote;
+  const { holding, symbol } = ticker;
+  const lines = [];
+  const profit = holding ? holding.shares * (today.price - holding.averageCost) : null;
+  if (holding && profit !== null) {
+    lines.push(`**評価損益 ${change(profit, holding.shares * holding.averageCost, usdJpy)}**`);
+  }
+  const daily = today.price - today.basePrice;
+  lines.push(`前日比 ${mark(daily)} ${signedUsd(daily)}${percent(daily, today.basePrice)}`);
+
+  const embed: Embed = {
+    title: `${symbol} $${usd.format(today.price)}`,
+    description: "",
+    color: colorOf(profit ?? daily),
+  };
+  let image: Blob | null = null;
+  if (quarter && quarter.points.length > 1) {
+    const diff = today.price - quarter.basePrice;
+    lines.push(`3ヶ月 ${mark(diff)} ${signedUsd(diff)}${percent(diff, quarter.basePrice)}`);
+    image = await renderChart(
+      quarter.points.map((point) => point.price),
+      holding?.averageCost ?? null,
+    );
+    embed.image = { url: `attachment://${symbol}.png` };
+  } else {
+    lines.push("3ヶ月のグラフを取得できませんでした");
+  }
+  embed.description = lines.join("\n");
+  return { embed, file: image && { name: `${symbol}.png`, image } };
+};
+
+const post = async (webhookUrl: string, items: Awaited<ReturnType<typeof describeQuote>>[]) => {
+  const form = new FormData();
+  form.set(
+    "payload_json",
+    JSON.stringify({
+      embeds: items.map((item) => item.embed),
+      allowed_mentions: { parse: [] },
+    }),
+  );
+  for (const [i, { file }] of items.entries()) {
+    if (file) form.set(`files[${i}]`, file.image, file.name);
+  }
+  const response = await fetch(webhookUrl, {
+    method: "POST",
+    body: form,
+    signal: AbortSignal.timeout(20_000),
+  });
+  // URL は秘密の値なので、エラーに含めない
+  if (!response.ok) throw new Error(`Discord が ${response.status} を返しました`);
+};
+
+/** 保有中の銘柄の損益と 3 ヶ月のグラフを Discord に送る */
+export const sendHoldingsReport = async (
+  db: D1Database,
+  tickers: Ticker[],
+  webhookUrl: string | undefined,
+) => {
+  if (!webhookUrl) throw new Error("DISCORD_WEBHOOK_URL が設定されていません");
+  const held = tickers.filter((ticker) => ticker.held);
+  if (held.length === 0) return;
+
+  const load = (symbol: string, range: Range) =>
+    loadChart(db, symbol, range).catch((error: unknown) => {
+      console.error(symbol, error);
+      return null;
+    });
+  const usdJpy = await loadUsdJpy(db);
+  const quotes: Quote[] = [];
+  const failed: string[] = [];
+  await Promise.all(
+    held.map(async (ticker) => {
+      const [today, quarter] = await Promise.all([
+        load(ticker.symbol, "1d"),
+        load(ticker.symbol, "3mo"),
+      ]);
+      if (today) quotes.push({ ticker, today, quarter });
+      else failed.push(ticker.symbol);
+    }),
+  );
+  quotes.sort((a, b) => shares(b) * b.today.price - shares(a) * a.today.price);
+
+  // グラフの作成中に CPU 時間の上限に達しても合計は届くよう、先に送る
+  await post(webhookUrl, [{ embed: summarize(quotes, failed, usdJpy), file: null }]);
+  for (let i = 0; i < quotes.length; i += MaxEmbeds) {
+    const items = quotes.slice(i, i + MaxEmbeds).map((quote) => describeQuote(quote, usdJpy));
+    await post(webhookUrl, await Promise.all(items));
+  }
+};

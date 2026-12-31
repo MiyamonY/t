@@ -1,4 +1,12 @@
-import type { ApiError, Chart, Eps, ImportedHolding, Range, Ticker } from "../shared/api.ts";
+import type {
+  ApiError,
+  Chart,
+  Eps,
+  ExchangeRate,
+  ImportedHolding,
+  Range,
+  Ticker,
+} from "../shared/api.ts";
 
 const request = async (path: string, init?: RequestInit) => {
   const response = await fetch(path, init);
@@ -41,3 +49,7 @@ export const fetchChart = async (symbol: string, range: Range, signal: AbortSign
 
 export const fetchEps = async (symbol: string, signal: AbortSignal) =>
   (await (await request(`/api/eps/${encodeURIComponent(symbol)}`, { signal })).json()) as Eps;
+
+/** 1 米ドルあたりの円 */
+export const fetchUsdJpy = async () =>
+  ((await (await request("/api/usd-jpy")).json()) as ExchangeRate).rate;

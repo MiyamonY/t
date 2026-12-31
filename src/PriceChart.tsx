@@ -1,10 +1,9 @@
 import { type KeyboardEvent, type PointerEvent, useCallback, useState } from "react";
 import type { Chart } from "../shared/api.ts";
+import { priceScale } from "../shared/priceScale.ts";
 import { formatAxisTime, formatPrice, formatTime, RangeLabels } from "./format.ts";
 
 const Height = 200;
-// 取得単価を含めると縦軸の幅がこの倍率より広がるときは、値動きが潰れるため範囲に含めない
-const MaxStretch = 4;
 const Margin = { top: 10, right: 8, bottom: 24, left: 52 };
 const PlotBottom = Height - Margin.bottom;
 
@@ -46,19 +45,10 @@ function PriceChart({ chart, averageCost }: Props) {
   }, []);
 
   const last = points.length - 1;
-  const prices = points.map((point) => point.price);
-  const priceLow = Math.min(...prices);
-  const priceHigh = Math.max(...prices);
-  const costFits =
-    averageCost !== null &&
-    Math.max(priceHigh, averageCost) - Math.min(priceLow, averageCost) <=
-      (priceHigh - priceLow) * MaxStretch;
-  const low = costFits ? Math.min(priceLow, averageCost) : priceLow;
-  const high = costFits ? Math.max(priceHigh, averageCost) : priceHigh;
-  // 値動きがないときに幅が 0 にならないようにする
-  const padding = (high - low) * 0.06 || high * 0.01 || 1;
-  const min = low - padding;
-  const max = high + padding;
+  const { min, max, costFits } = priceScale(
+    points.map((point) => point.price),
+    averageCost,
+  );
 
   // 夜間や休場日で線が途切れないよう、時刻ではなく順番で等間隔に並べる
   const plotWidth = Math.max(0, width - Margin.left - Margin.right);

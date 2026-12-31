@@ -49,6 +49,12 @@ const localDateTime = new Intl.DateTimeFormat("ja-JP", minutes);
 
 export const formatShares = (value: number) =>
   `${value.toLocaleString("ja-JP", { maximumFractionDigits: 6 })}株`;
+const yen = new Intl.NumberFormat("ja-JP", {
+  maximumFractionDigits: 0,
+  signDisplay: "exceptZero",
+});
+export const formatSignedYen = (value: number) => `${yen.format(value)}円`;
+export const formatRate = (value: number) => `1ドル = ${price.format(value)}円`;
 export const formatPrice = (value: number) => `$${price.format(value)}`;
 export const formatPer = (value: number) => `${per.format(value)}倍`;
 export const formatEps = (value: number) =>

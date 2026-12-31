@@ -1,7 +1,14 @@
 import { type ChangeEvent, type SubmitEvent, useEffect, useState } from "react";
 import { type Range, Ranges, type Ticker } from "../shared/api.ts";
-import { addTicker, deleteTicker, fetchTickers, importHoldings, updateHeld } from "./api.ts";
-import { RangeLabels } from "./format.ts";
+import {
+  addTicker,
+  deleteTicker,
+  fetchTickers,
+  fetchUsdJpy,
+  importHoldings,
+  updateHeld,
+} from "./api.ts";
+import { formatRate, RangeLabels } from "./format.ts";
 import { parseHoldingsCsv } from "./holdingsCsv.ts";
 import TickerCard from "./TickerCard.tsx";
 
@@ -10,6 +17,7 @@ const toMessage = (error: unknown) => (error instanceof Error ? error.message : 
 function App() {
   const [tickers, setTickers] = useState<Ticker[] | null>(null);
   const [range, setRange] = useState<Range>("1y");
+  const [usdJpy, setUsdJpy] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -19,6 +27,14 @@ function App() {
   useEffect(() => {
     fetchTickers().then(setTickers, (reason) => setError(toMessage(reason)));
   }, []);
+
+  const hasHoldings = tickers?.some((ticker) => ticker.holding) ?? false;
+  useEffect(() => {
+    if (!hasHoldings) return;
+    fetchUsdJpy().then(setUsdJpy, (reason) =>
+      setError(`円換算を表示できません: ${toMessage(reason)}`),
+    );
+  }, [hasHoldings]);
 
   const add = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -88,12 +104,21 @@ function App() {
           key={ticker.symbol}
           ticker={ticker}
           range={range}
+          usdJpy={usdJpy}
           onHeldChange={(symbol, next) => void changeHeld(symbol, next)}
           onDelete={(symbol) => void remove(symbol)}
         />
       ));
     // ティッカーと重ならない key にする
-    return cards.length > 0 ? [<h2 key={`section:${title}`}>{title}</h2>, ...cards] : [];
+    return cards.length > 0
+      ? [
+          <h2 key={`section:${title}`}>
+            {title}
+            {held && hasHoldings && usdJpy !== null && <span>{formatRate(usdJpy)}</span>}
+          </h2>,
+          ...cards,
+        ]
+      : [];
   };
 
   return (

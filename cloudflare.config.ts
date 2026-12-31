@@ -43,11 +43,17 @@ export default defineConfig(({ mode }) => {
       observability: { enabled: true },
       env: {
         DB: bindings.d1({ name: "t", id: env?.WORKER_D1_DATABASE_ID ?? LocalD1DatabaseId }),
+        // 保有株を通知する Discord の Webhook。値は Cloudflare の Variables and Secrets に設定する
+        DISCORD_WEBHOOK_URL: bindings.secret(),
         SEC_CONTACT: bindings.text(env?.WORKER_SEC_CONTACT ?? process.env.WORKER_SEC_CONTACT ?? ""),
       },
-      // EPS を毎日 1 回確認する。1 回の起動では一部の銘柄だけを処理するため、1 時間に分けて起動する。
-      // UTC の 11 時(日本時間の 20 時)は、米国市場が開く前にあたる
-      triggers: [triggers.scheduled({ schedule: "*/5 11 * * *" })],
+      // UTC で書く。変えるときは worker/index.ts の scheduled と揃える
+      triggers: [
+        // EPS の確認。1 回の起動では一部の銘柄だけを処理するため、日本時間の 20 時台に分けて起動する
+        triggers.scheduled({ schedule: "*/5 11 * * *" }),
+        // 保有株の通知。日本時間の 7 時(米国市場が閉まった後)
+        triggers.scheduled({ schedule: "0 22 * * *" }),
+      ],
       domains: env ? [env.WORKER_DOMAIN] : [],
       // Cloudflare Access を迂回されないよう、workers.dev の URL は無効にする
       workersDev: false,

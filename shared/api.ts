@@ -40,4 +40,7 @@ export type Eps = {
   periodEnd: string | null;
 };
 
+/** rate は 1 米ドルあたりの円 */
+export type ExchangeRate = { rate: number };
+
 export type ApiError = { error: string };

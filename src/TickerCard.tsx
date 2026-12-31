@@ -8,6 +8,7 @@ import {
   formatPer,
   formatPrice,
   formatShares,
+  formatSignedYen,
   formatSigned,
   RangeLabels,
 } from "./format.ts";
@@ -16,6 +17,8 @@ import PriceChart from "./PriceChart.tsx";
 type Props = {
   ticker: Ticker;
   range: Range;
+  /** 1 米ドルあたりの円。取得できていなければ null */
+  usdJpy: number | null;
   onHeldChange: (symbol: string, held: boolean) => void;
   onDelete: (symbol: string) => void;
 };
@@ -41,9 +44,12 @@ function Change({ chart }: { chart: Chart }) {
   );
 }
 
-/** 保有数量・取得単価・評価損益 */
-function Position({ holding, price }: { holding: Holding; price: number }) {
+type PositionProps = { holding: Holding; price: number; usdJpy: number | null };
+
+/** 保有数量・取得単価・評価損益。円は今のレートで換算する */
+function Position({ holding, price, usdJpy }: PositionProps) {
   const { shares, averageCost } = holding;
+  const profit = shares * (price - averageCost);
   return (
     <div className="position">
       <dl className="valuation">
@@ -60,8 +66,8 @@ function Position({ holding, price }: { holding: Holding; price: number }) {
           <dd>{formatPrice(shares * price)}</dd>
         </div>
       </dl>
-      <Delta diff={shares * (price - averageCost)} base={shares * averageCost}>
-        評価損益
+      <Delta diff={profit} base={shares * averageCost}>
+        評価損益{usdJpy !== null && <strong>{formatSignedYen(profit * usdJpy)}</strong>}
       </Delta>
     </div>
   );
@@ -99,7 +105,7 @@ function Valuation({ symbol, price }: { symbol: string; price: number }) {
   );
 }
 
-function TickerCard({ ticker, range, onHeldChange, onDelete }: Props) {
+function TickerCard({ ticker, range, usdJpy, onHeldChange, onDelete }: Props) {
   const { symbol, name, held, holding } = ticker;
   const [chart, setChart] = useState<Chart | null>(null);
   const [failure, setFailure] = useState<{ range: Range; message: string } | null>(null);
@@ -170,7 +176,7 @@ function TickerCard({ ticker, range, onHeldChange, onDelete }: Props) {
           </p>
           <Change chart={chart} />
           <Valuation symbol={symbol} price={chart.price} />
-          {holding && <Position holding={holding} price={chart.price} />}
+          {holding && <Position holding={holding} price={chart.price} usdJpy={usdJpy} />}
           <PriceChart chart={chart} averageCost={holding?.averageCost ?? null} />
         </div>
       ) : (

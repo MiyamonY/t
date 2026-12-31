@@ -58,6 +58,14 @@ export const fetchSplits = async (symbol: string): Promise<Split[]> => {
   }));
 };
 
+/** 1 米ドルあたりの円を取得する */
+export const fetchUsdJpy = async () => {
+  const result = await requestChart("JPY=X", { range: "1d", interval: "1h" });
+  const rate = result?.meta.regularMarketPrice;
+  if (!rate) throw new Error("為替レートを取得できませんでした");
+  return rate;
+};
+
 /** Yahoo Finance から株価を取得する。銘柄がなければ null を返す */
 export const fetchYahooChart = async (
   symbol: string,
