@@ -7,22 +7,49 @@ const Width = 480;
 const Height = 160;
 const Padding = 8;
 const LineRadius = 1.25;
+// 最高値の文字を置くための余白
+const PaddingTop = 26;
 const Shades = 16;
 const AreaOffset = Shades;
 const CostIndex = Shades * 2;
+const TextIndex = CostIndex + 1;
 
 type Rgb = [number, number, number];
 const Background: Rgb = [25, 25, 25];
 const Line: Rgb = [51, 140, 237];
 const Cost: Rgb = [156, 156, 156];
+const Text: Rgb = [239, 239, 239];
 
 const mix = (from: Rgb, to: Rgb, ratio: number) =>
   from.map((value, i) => Math.round(value + (to[i] - value) * ratio)) as Rgb;
 const shades = (from: Rgb) =>
   Array.from({ length: Shades }, (_, i) => mix(from, Line, i / (Shades - 1)));
 const Palette = new Uint8Array(
-  [...shades(Background), ...shades(mix(Background, Line, 0.15)), Cost].flat(),
+  [...shades(Background), ...shades(mix(Background, Line, 0.15)), Cost, Text].flat(),
 );
+
+// 最高値を書くための 5×7 の文字。1 行を 5 ビットで表す
+const Glyphs: Record<string, number[]> = {
+  "0": [14, 17, 19, 21, 25, 17, 14],
+  "1": [4, 12, 4, 4, 4, 4, 14],
+  "2": [14, 17, 1, 2, 4, 8, 31],
+  "3": [31, 2, 4, 2, 1, 17, 14],
+  "4": [2, 6, 10, 18, 31, 2, 2],
+  "5": [31, 16, 30, 1, 1, 17, 14],
+  "6": [6, 8, 16, 30, 17, 17, 14],
+  "7": [31, 1, 2, 4, 8, 8, 8],
+  "8": [14, 17, 17, 14, 17, 17, 14],
+  "9": [14, 17, 17, 15, 1, 2, 12],
+  $: [4, 15, 20, 14, 5, 30, 4],
+  ".": [0, 0, 0, 0, 0, 12, 12],
+  H: [17, 17, 17, 31, 17, 17, 17],
+  I: [14, 4, 4, 4, 4, 4, 14],
+  G: [14, 17, 16, 23, 17, 17, 15],
+  "↑": [4, 14, 21, 4, 4, 4, 4],
+  " ": [0, 0, 0, 0, 0, 0, 0],
+};
+const GlyphScale = 2;
+const GlyphAdvance = 6 * GlyphScale;
 
 const CrcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -74,10 +101,51 @@ const encodePng = async (rows: Uint8Array<ArrayBuffer>) => {
   );
 };
 
-/** 株価の折れ線と、取得単価の破線を描いた PNG を作る。prices は 2 件以上 */
-export const renderChart = (prices: number[], averageCost: number | null) => {
-  const { min, max, costFits } = priceScale(prices, averageCost);
-  const y = (price: number) => Padding + ((max - price) / (max - min)) * (Height - Padding * 2);
+const drawDashedLine = (rows: Uint8Array, stride: number, row: number, color: number) => {
+  for (let x = Padding; x < Width - Padding; x++) {
+    if ((x - Padding) % 10 < 6) rows[row * stride + x + 1] = color;
+  }
+};
+
+/** 右端に寄せて文字を書く。top は文字の上端 */
+const drawText = (rows: Uint8Array, stride: number, text: string, top: number) => {
+  const textWidth = text.length * GlyphAdvance;
+  const left = Width - Padding - textWidth;
+  // 取得単価の破線と重なっても読めるように、背景を塗る
+  for (let row = top - 1; row <= top + 7 * GlyphScale; row++) {
+    rows.fill(0, row * stride + left - 1, row * stride + left + textWidth + 1);
+  }
+  for (const [i, character] of text.split("").entries()) {
+    for (const [glyphRow, bits] of Glyphs[character].entries()) {
+      for (let column = 0; column < 5; column++) {
+        if (!(bits & (16 >> column))) continue;
+        for (let dy = 0; dy < GlyphScale; dy++) {
+          const start =
+            (top + glyphRow * GlyphScale + dy) * stride +
+            left +
+            i * GlyphAdvance +
+            column * GlyphScale +
+            1;
+          rows.fill(TextIndex, start, start + GlyphScale);
+        }
+      }
+    }
+  }
+};
+
+/** 株価の折れ線と、取得単価・全期間の最高値の破線を描いた PNG を作る。prices は 2 件以上 */
+export const renderChart = (
+  prices: number[],
+  averageCost: number | null,
+  allTimeHigh: number | null,
+) => {
+  const { min, max } = priceScale(
+    prices,
+    [averageCost, allTimeHigh].filter((price) => price !== null),
+  );
+  const isVisible = (price: number) => price >= min && price <= max;
+  const y = (price: number) =>
+    PaddingTop + ((max - price) / (max - min)) * (Height - PaddingTop - Padding);
   const step = (Width - Padding * 2) / (prices.length - 1);
   const points = prices.map((price, i) => ({ x: Padding + i * step, y: y(price) }));
 
@@ -92,12 +160,8 @@ export const renderChart = (prices: number[], averageCost: number | null) => {
     for (let row = top; row < Height; row++) rows[row * stride + x + 1] = AreaOffset;
   }
 
-  if (averageCost !== null && costFits) {
-    const row = Math.round(y(averageCost));
-    for (let x = Padding; x < Width - Padding; x++) {
-      if ((x - Padding) % 10 >= 6) continue;
-      rows[row * stride + x + 1] = CostIndex;
-    }
+  if (averageCost !== null && isVisible(averageCost)) {
+    drawDashedLine(rows, stride, Math.round(y(averageCost)), CostIndex);
   }
 
   for (let i = 0; i < points.length - 1; i++) {
@@ -123,5 +187,12 @@ export const renderChart = (prices: number[], averageCost: number | null) => {
     }
   }
 
+  if (allTimeHigh !== null) {
+    const visible = isVisible(allTimeHigh);
+    const row = visible ? Math.round(y(allTimeHigh)) : PaddingTop;
+    if (visible) drawDashedLine(rows, stride, row, TextIndex);
+    const label = `HIGH $${allTimeHigh.toFixed(2)}${visible ? "" : " ↑"}`;
+    drawText(rows, stride, label, row - 5 - 7 * GlyphScale);
+  }
   return encodePng(rows);
 };

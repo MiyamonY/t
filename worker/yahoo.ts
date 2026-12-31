@@ -28,7 +28,7 @@ type YahooResponse = {
             splits?: Record<string, { date: number; numerator: number; denominator: number }>;
           };
           timestamp?: number[];
-          indicators: { quote: { close?: (number | null)[] }[] };
+          indicators: { quote: { close?: (number | null)[]; high?: (number | null)[] }[] };
         }[]
       | null;
   };
@@ -56,6 +56,13 @@ export const fetchSplits = async (symbol: string): Promise<Split[]> => {
     date: new Date(split.date * 1000).toISOString().slice(0, 10),
     ratio: split.numerator / split.denominator,
   }));
+};
+
+/** 全期間の最高値(取引時間中の高値、株式分割を反映済み)を取得する */
+export const fetchAllTimeHigh = async (symbol: string) => {
+  const result = await requestChart(symbol, { range: "max", interval: "1mo" });
+  const highs = result?.indicators.quote[0]?.high?.filter((high) => high !== null) ?? [];
+  return highs.length > 0 ? Math.max(...highs) : null;
 };
 
 /** 1 米ドルあたりの円を取得する */

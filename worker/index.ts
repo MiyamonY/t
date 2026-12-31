@@ -1,10 +1,12 @@
 import {
   type ApiError,
+  type ChartWithHigh,
   type ExchangeRate,
   type Range,
   Ranges,
   type Ticker,
 } from "../shared/api.ts";
+import { loadAllTimeHigh } from "./allTimeHigh.ts";
 import { loadChart } from "./charts.ts";
 import { loadEps, refreshStaleEps } from "./eps.ts";
 import { loadUsdJpy } from "./exchangeRate.ts";
@@ -103,9 +105,12 @@ const deleteTicker = async (env: Env, symbol: string) => {
 
 const getChart = async (env: Env, symbol: string, range: string | null) => {
   if (!isRange(range)) return errorResponse(400, "期間が正しくありません");
-  const chart = await loadChart(env.DB, symbol, range);
+  const [chart, allTimeHigh] = await Promise.all([
+    loadChart(env.DB, symbol, range),
+    loadAllTimeHigh(env.DB, symbol),
+  ]);
   return chart
-    ? Response.json(chart)
+    ? Response.json({ ...chart, allTimeHigh } satisfies ChartWithHigh)
     : errorResponse(404, `${symbol} の株価が見つかりませんでした`);
 };
 

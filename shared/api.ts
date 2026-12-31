@@ -32,6 +32,9 @@ export type Chart = {
   points: PricePoint[];
 };
 
+/** allTimeHigh は全期間の最高値。取得できなければ null */
+export type ChartWithHigh = Chart & { allTimeHigh: number | null };
+
 /** 直近 12 ヶ月の希薄化後 EPS。開示がなければ null */
 export type Eps = {
   symbol: string;

@@ -346,14 +346,14 @@ form button:disabled {
   stroke: var(--axis);
 }
 
-.cost {
+.reference {
   stroke: var(--text-sub);
   stroke-width: 1.5;
   stroke-dasharray: 6 4;
 }
 
 /* 株価の線と重なっても読めるように縁取る */
-.chart .cost-label {
+.chart .reference-label {
   fill: var(--text);
   stroke: var(--surface);
   stroke-width: 4;

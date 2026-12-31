@@ -1,4 +1,5 @@
 import type { Chart, Range, Ticker } from "../shared/api.ts";
+import { loadAllTimeHigh } from "./allTimeHigh.ts";
 import { renderChart } from "./chartImage.ts";
 import { loadChart } from "./charts.ts";
 import { loadUsdJpy } from "./exchangeRate.ts";
@@ -7,8 +8,13 @@ import { loadUsdJpy } from "./exchangeRate.ts";
 const MaxEmbeds = 10;
 const Colors = { up: 0x0aac23, down: 0xdc3c3d };
 
-/** today は 1 日、quarter は 3 ヶ月のチャート。取得できなければ quarter は null */
-type Quote = { ticker: Ticker; today: Chart; quarter: Chart | null };
+/** today は 1 日、quarter は 3 ヶ月のチャート。quarter と全期間の最高値は、取得できなければ null */
+type Quote = {
+  ticker: Ticker;
+  today: Chart;
+  quarter: Chart | null;
+  allTimeHigh: number | null;
+};
 
 type Embed = {
   title: string;
@@ -26,7 +32,6 @@ const dateFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
   dateStyle: "medium",
 });
-
 const sign = (value: number) => (value > 0 ? "+" : value < 0 ? "-" : "");
 const mark = (value: number) => (value > 0 ? "▲" : value < 0 ? "▼" : "±");
 const signedUsd = (value: number) => `${sign(value)}$${usd.format(Math.abs(value))}`;
@@ -61,12 +66,14 @@ const summarize = (quotes: Quote[], failed: string[], usdJpy: number): Embed => 
     title: `保有株 ${dateFormat.format(new Date())}`,
     description: lines.join("\n"),
     color: colorOf(total.value - total.cost),
-    footer: { text: `1ドル = ${usd.format(usdJpy)}円で換算 ・ グラフは3ヶ月、破線は取得単価` },
+    footer: {
+      text: `1ドル = ${usd.format(usdJpy)}円で換算 ・ グラフは3ヶ月、破線は取得単価(灰)と全期間の最高値(白)`,
+    },
   };
 };
 
 const describeQuote = async (quote: Quote, usdJpy: number) => {
-  const { ticker, today, quarter } = quote;
+  const { ticker, today, quarter, allTimeHigh } = quote;
   const { holding, symbol } = ticker;
   const lines = [];
   const profit = holding ? holding.shares * (today.price - holding.averageCost) : null;
@@ -88,10 +95,16 @@ const describeQuote = async (quote: Quote, usdJpy: number) => {
     image = await renderChart(
       quarter.points.map((point) => point.price),
       holding?.averageCost ?? null,
+      allTimeHigh,
     );
     embed.image = { url: `attachment://${symbol}.png` };
   } else {
     lines.push("3ヶ月のグラフを取得できませんでした");
+  }
+  if (allTimeHigh !== null) {
+    lines.push(
+      `最高値 $${usd.format(allTimeHigh)}・今の株価との差${percent(today.price - allTimeHigh, allTimeHigh)}`,
+    );
   }
   embed.description = lines.join("\n");
   return { embed, file: image && { name: `${symbol}.png`, image } };
@@ -138,12 +151,18 @@ export const sendHoldingsReport = async (
   const failed: string[] = [];
   await Promise.all(
     held.map(async (ticker) => {
-      const [today, quarter] = await Promise.all([
+      const [today, quarter, savedHigh] = await Promise.all([
         load(ticker.symbol, "1d"),
         load(ticker.symbol, "3mo"),
+        loadAllTimeHigh(db, ticker.symbol),
       ]);
-      if (today) quotes.push({ ticker, today, quarter });
-      else failed.push(ticker.symbol);
+      if (!today) {
+        failed.push(ticker.symbol);
+        return;
+      }
+      // 保存した後に更新された最高値は、今の株価から補う
+      const allTimeHigh = savedHigh === null ? null : Math.max(savedHigh, today.price);
+      quotes.push({ ticker, today, quarter, allTimeHigh });
     }),
   );
   quotes.sort((a, b) => shares(b) * b.today.price - shares(a) * a.today.price);

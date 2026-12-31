@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import type { Chart, Eps, Holding, Range, Ticker } from "../shared/api.ts";
+import type { Chart, ChartWithHigh, Eps, Holding, Range, Ticker } from "../shared/api.ts";
 import { fetchChart, fetchEps } from "./api.ts";
 import {
   formatFetchedAt,
@@ -107,7 +107,7 @@ function Valuation({ symbol, price }: { symbol: string; price: number }) {
 
 function TickerCard({ ticker, range, usdJpy, onHeldChange, onDelete }: Props) {
   const { symbol, name, held, holding } = ticker;
-  const [chart, setChart] = useState<Chart | null>(null);
+  const [chart, setChart] = useState<ChartWithHigh | null>(null);
   const [failure, setFailure] = useState<{ range: Range; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
 

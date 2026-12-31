@@ -1,6 +1,6 @@
 import type {
   ApiError,
-  Chart,
+  ChartWithHigh,
   Eps,
   ExchangeRate,
   ImportedHolding,
@@ -45,7 +45,7 @@ export const deleteTicker = async (symbol: string) => {
 export const fetchChart = async (symbol: string, range: Range, signal: AbortSignal) =>
   (await (
     await request(`/api/charts/${encodeURIComponent(symbol)}?range=${range}`, { signal })
-  ).json()) as Chart;
+  ).json()) as ChartWithHigh;
 
 export const fetchEps = async (symbol: string, signal: AbortSignal) =>
   (await (await request(`/api/eps/${encodeURIComponent(symbol)}`, { signal })).json()) as Eps;
