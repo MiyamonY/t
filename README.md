@@ -4,6 +4,8 @@
 
 株価は Yahoo Finance の非公式 API から取得し、D1 に 5 分間キャッシュする。取得に失敗したときは、期限切れでも最後に取得した値を返す。API キーは不要だが、予告なく使えなくなることがある。
 
+EPS は SEC の開示(希薄化後)から直近 12 ヶ月分を計算し、D1 に 1 日キャッシュする。PER は株価を EPS で割った値。ETF、ADR、株式の種類ごとに EPS を開示する会社(BRK-B や V など)は表示できない。SEC の API には連絡先のメールアドレスが必要で、`WORKER_SEC_CONTACT` で渡す(ローカルで EPS を表示するときも必要)。
+
 ## 構成
 
 - `src/`: フロントエンド(React SPA)
@@ -39,6 +41,6 @@ Cloudflare の Worker の Settings > Build で次のように設定する。
 - Build command: `pnpm run ci:build`
 - Deploy command: `pnpm run ci:deploy`
 - API token: D1 の編集権限を持つもの(`v` と共用)
-- Build variables: `WORKER_DOMAIN`、`WORKER_D1_DATABASE_ID`
+- Build variables: `WORKER_DOMAIN`、`WORKER_D1_DATABASE_ID`、`WORKER_SEC_CONTACT`
 
 デプロイに必要な値は環境変数で渡し、リポジトリには載せない。手元からデプロイするときは `mise.local.toml` の `[env]` に書く。

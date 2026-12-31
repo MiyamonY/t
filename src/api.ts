@@ -1,4 +1,4 @@
-import type { ApiError, Chart, Range, Ticker } from "../shared/api.ts";
+import type { ApiError, Chart, Eps, Range, Ticker } from "../shared/api.ts";
 
 const request = async (path: string, init?: RequestInit) => {
   const response = await fetch(path, init);
@@ -24,3 +24,6 @@ export const fetchChart = async (symbol: string, range: Range, signal: AbortSign
   (await (
     await request(`/api/charts/${encodeURIComponent(symbol)}?range=${range}`, { signal })
   ).json()) as Chart;
+
+export const fetchEps = async (symbol: string, signal: AbortSignal) =>
+  (await (await request(`/api/eps/${encodeURIComponent(symbol)}`, { signal })).json()) as Eps;

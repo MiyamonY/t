@@ -233,6 +233,26 @@ form button:disabled {
   color: var(--text-sub);
 }
 
+.valuation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-bottom: 12px;
+  color: var(--text-sub);
+  font-size: 0.8125rem;
+}
+
+.valuation dt,
+.valuation dd {
+  display: inline;
+}
+
+.valuation dd {
+  margin-left: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+
 .chart {
   position: relative;
   height: 200px;
@@ -293,45 +313,4 @@ form button:disabled {
 
 .tooltip span {
   color: var(--text-sub);
-}
-
-details {
-  margin-top: 8px;
-  font-size: 0.8125rem;
-}
-
-summary {
-  width: fit-content;
-  color: var(--text-sub);
-  cursor: pointer;
-}
-
-.table {
-  max-height: 240px;
-  margin-top: 8px;
-  overflow-y: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-th,
-td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--grid);
-  text-align: left;
-}
-
-th {
-  position: sticky;
-  top: 0;
-  background: var(--surface);
-}
-
-th:last-child,
-td:last-child {
-  text-align: right;
 }

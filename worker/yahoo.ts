@@ -9,6 +9,9 @@ const Intervals: Record<Range, string> = {
   "1d": "5m",
 };
 
+/** ratio は 1 株が何株になったか。date は YYYY-MM-DD */
+export type Split = { date: string; ratio: number };
+
 type YahooResponse = {
   chart: {
     result:
@@ -21,6 +24,9 @@ type YahooResponse = {
             longName?: string;
             shortName?: string;
           };
+          events?: {
+            splits?: Record<string, { date: number; numerator: number; denominator: number }>;
+          };
           timestamp?: number[];
           indicators: { quote: { close?: (number | null)[] }[] };
         }[]
@@ -28,16 +34,11 @@ type YahooResponse = {
   };
 };
 
-/** Yahoo Finance から株価を取得する。銘柄がなければ null を返す */
-export const fetchYahooChart = async (
-  symbol: string,
-  range: Range,
-): Promise<{ name: string; currency: string | null; chart: Chart } | null> => {
+const requestChart = async (symbol: string, params: Record<string, string>) => {
   const url = new URL(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`,
   );
-  url.searchParams.set("range", range);
-  url.searchParams.set("interval", Intervals[range]);
+  url.search = new URLSearchParams(params).toString();
 
   const response = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0" },
@@ -45,8 +46,24 @@ export const fetchYahooChart = async (
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Yahoo Finance が ${response.status} を返しました`);
+  return (await response.json<YahooResponse>()).chart.result?.[0] ?? null;
+};
 
-  const result = (await response.json<YahooResponse>()).chart.result?.[0];
+/** 直近 2 年の株式分割を取得する */
+export const fetchSplits = async (symbol: string): Promise<Split[]> => {
+  const result = await requestChart(symbol, { range: "2y", interval: "3mo", events: "split" });
+  return Object.values(result?.events?.splits ?? {}).map((split) => ({
+    date: new Date(split.date * 1000).toISOString().slice(0, 10),
+    ratio: split.numerator / split.denominator,
+  }));
+};
+
+/** Yahoo Finance から株価を取得する。銘柄がなければ null を返す */
+export const fetchYahooChart = async (
+  symbol: string,
+  range: Range,
+): Promise<{ name: string; currency: string | null; chart: Chart } | null> => {
+  const result = await requestChart(symbol, { range, interval: Intervals[range] });
   if (!result) return null;
 
   const { meta, timestamp = [], indicators } = result;

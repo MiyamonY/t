@@ -12,6 +12,8 @@ const EnvSchema = z.object({
   // Access で保護したドメイン以外で公開しないよう、必須にする
   WORKER_DOMAIN: z.hostname(),
   WORKER_D1_DATABASE_ID: z.uuid(),
+  // SEC へのリクエストに載せる連絡先
+  WORKER_SEC_CONTACT: z.email(),
 });
 
 const loadEnv = () => {
@@ -41,6 +43,7 @@ export default defineConfig(({ mode }) => {
       observability: { enabled: true },
       env: {
         DB: bindings.d1({ name: "t", id: env?.WORKER_D1_DATABASE_ID ?? LocalD1DatabaseId }),
+        SEC_CONTACT: bindings.text(env?.WORKER_SEC_CONTACT ?? process.env.WORKER_SEC_CONTACT ?? ""),
       },
       domains: env ? [env.WORKER_DOMAIN] : [],
       // Cloudflare Access を迂回されないよう、workers.dev の URL は無効にする

@@ -19,4 +19,12 @@ export type Chart = {
   points: PricePoint[];
 };
 
+/** 直近 12 ヶ月の希薄化後 EPS。開示がなければ null */
+export type Eps = {
+  symbol: string;
+  eps: number | null;
+  /** 12 ヶ月の最終日(YYYY-MM-DD) */
+  periodEnd: string | null;
+};
+
 export type ApiError = { error: string };

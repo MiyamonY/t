@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import type { Chart, Range, Ticker } from "../shared/api.ts";
-import { fetchChart } from "./api.ts";
+import type { Chart, Eps, Range, Ticker } from "../shared/api.ts";
+import { fetchChart, fetchEps } from "./api.ts";
 import {
   formatFetchedAt,
   formatPercent,
   formatPrice,
+  formatRatio,
   formatSigned,
-  formatTime,
   RangeLabels,
 } from "./format.ts";
 import PriceChart from "./PriceChart.tsx";
@@ -30,32 +30,36 @@ function Change({ chart }: { chart: Chart }) {
   );
 }
 
-function PriceTable({ chart }: { chart: Chart }) {
-  const [open, setOpen] = useState(false);
+/** PER と EPS。price は今の株価 */
+function Valuation({ symbol, price }: { symbol: string; price: number }) {
+  const [state, setState] = useState<Eps | "loading" | "failed">("loading");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEps(symbol, controller.signal).then(
+      (next) => !controller.signal.aborted && setState(next),
+      () => !controller.signal.aborted && setState("failed"),
+    );
+    return () => controller.abort();
+  }, [symbol]);
+
+  if (state === "loading") return <p className="valuation">PER・EPS を読み込み中…</p>;
+  if (state === "failed") return <p className="valuation">PER・EPS を取得できませんでした</p>;
+
+  const { eps, periodEnd } = state;
   return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>数値で見る</summary>
-      {open && (
-        <div className="table" tabIndex={0} role="group" aria-label={`${chart.symbol} の株価一覧`}>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">日時</th>
-                <th scope="col">株価</th>
-              </tr>
-            </thead>
-            <tbody>
-              {chart.points.toReversed().map((point) => (
-                <tr key={point.time}>
-                  <td>{formatTime(point.time, chart.range)}</td>
-                  <td>{formatPrice(point.price)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </details>
+    <dl className="valuation">
+      <div>
+        <dt>PER</dt>
+        {/* 赤字のときは PER に意味がない */}
+        <dd>{eps !== null && eps > 0 ? formatRatio(price / eps) : "—"}</dd>
+      </div>
+      <div>
+        <dt>EPS</dt>
+        <dd>{eps === null ? "—" : formatPrice(eps)}</dd>
+      </div>
+      {periodEnd && <div>{periodEnd.replaceAll("-", "/")} までの12ヶ月</div>}
+    </dl>
   );
 }
 
@@ -121,8 +125,8 @@ function TickerCard({ ticker, range, onDelete }: Props) {
             <span>{formatFetchedAt(chart.fetchedAt)} 取得</span>
           </p>
           <Change chart={chart} />
+          <Valuation symbol={symbol} price={chart.price} />
           <PriceChart chart={chart} />
-          <PriceTable chart={chart} />
         </div>
       ) : (
         <p className="message">{chart ? "この期間の株価がありません" : "読み込み中…"}</p>

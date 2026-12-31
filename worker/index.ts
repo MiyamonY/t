@@ -1,5 +1,6 @@
 import { type ApiError, type Range, Ranges, type Ticker } from "../shared/api.ts";
 import { loadChart } from "./charts.ts";
+import { loadEps } from "./eps.ts";
 import { fetchYahooChart } from "./yahoo.ts";
 
 const SymbolPattern = /^[A-Z][A-Z0-9-]{0,9}$/;
@@ -66,12 +67,15 @@ const route = async (request: Request, env: Env) => {
 
   if (url.pathname === "/api/tickers" && method === "GET") return listTickers(env);
 
-  const match = /^\/api\/(tickers|charts)\/([^/]+)$/.exec(url.pathname);
+  const match = /^\/api\/(tickers|charts|eps)\/([^/]+)$/.exec(url.pathname);
   if (match) {
     const symbol = parseSymbol(match[2]);
     if (!symbol) return errorResponse(400, "ティッカーの形式が正しくありません");
     if (match[1] === "charts" && method === "GET") {
       return getChart(env, symbol, url.searchParams.get("range"));
+    }
+    if (match[1] === "eps" && method === "GET") {
+      return Response.json(await loadEps(env.DB, symbol, env.SEC_CONTACT));
     }
     if (match[1] === "tickers" && method === "PUT") return addTicker(env, symbol);
     if (match[1] === "tickers" && method === "DELETE") return deleteTicker(env, symbol);
