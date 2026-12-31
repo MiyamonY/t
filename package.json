@@ -5,12 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "cf workers types && tsc -b && cf build",
+    "build": "cf build",
+    "preview": "vp preview",
+    "deploy": "cf deploy",
+    "ci:build": "pnpm cf-typegen && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build",
+    "ci:deploy": "pnpm db:migrate:remote && cf deploy --prebuilt",
+    "typecheck": "tsc -b",
+    "cf-typegen": "cf workers types",
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "db:migrate:remote": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000",
     "lint": "vp lint",
-    "preview": "vp run build && vp preview",
-    "check": "vp check",
-    "deploy": "cf workers types && tsc -b && cf deploy",
-    "types": "cf workers types"
+    "format": "vp fmt",
+    "format:check": "vp fmt --check"
   },
   "dependencies": {
     "react": "^19.3.1",
