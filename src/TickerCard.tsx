@@ -14,6 +14,7 @@ import PriceChart from "./PriceChart.tsx";
 type Props = {
   ticker: Ticker;
   range: Range;
+  onHeldChange: (symbol: string, held: boolean) => void;
   onDelete: (symbol: string) => void;
 };
 
@@ -63,8 +64,8 @@ function Valuation({ symbol, price }: { symbol: string; price: number }) {
   );
 }
 
-function TickerCard({ ticker, range, onDelete }: Props) {
-  const { symbol, name } = ticker;
+function TickerCard({ ticker, range, onHeldChange, onDelete }: Props) {
+  const { symbol, name, held } = ticker;
   const [chart, setChart] = useState<Chart | null>(null);
   const [failure, setFailure] = useState<{ range: Range; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -92,9 +93,17 @@ function TickerCard({ ticker, range, onDelete }: Props) {
     <article className="card" aria-busy={!error && chart?.range !== range}>
       <header>
         <div className="title">
-          <h2>{symbol}</h2>
+          <h3>{symbol}</h3>
           <p>{name}</p>
         </div>
+        <label className="held">
+          <input
+            type="checkbox"
+            checked={held}
+            onChange={(event) => onHeldChange(symbol, event.target.checked)}
+          />
+          保有中
+        </label>
         <button
           type="button"
           className="delete"

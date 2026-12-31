@@ -1,6 +1,6 @@
 import { type SubmitEvent, useEffect, useState } from "react";
 import { type Range, Ranges, type Ticker } from "../shared/api.ts";
-import { addTicker, deleteTicker, fetchTickers } from "./api.ts";
+import { addTicker, deleteTicker, fetchTickers, updateHeld } from "./api.ts";
 import { RangeLabels } from "./format.ts";
 import TickerCard from "./TickerCard.tsx";
 
@@ -36,6 +36,19 @@ function App() {
     }
   };
 
+  const changeHeld = async (symbol: string, held: boolean) => {
+    setError(null);
+    try {
+      const updated = await updateHeld(symbol, held);
+      setTickers(
+        (current) =>
+          current?.map((ticker) => (ticker.symbol === updated.symbol ? updated : ticker)) ?? null,
+      );
+    } catch (reason) {
+      setError(toMessage(reason));
+    }
+  };
+
   const remove = async (symbol: string) => {
     setError(null);
     try {
@@ -44,6 +57,22 @@ function App() {
     } catch (reason) {
       setError(toMessage(reason));
     }
+  };
+
+  const section = (title: string, held: boolean) => {
+    const cards = (tickers ?? [])
+      .filter((ticker) => ticker.held === held)
+      .map((ticker) => (
+        <TickerCard
+          key={ticker.symbol}
+          ticker={ticker}
+          range={range}
+          onHeldChange={(symbol, next) => void changeHeld(symbol, next)}
+          onDelete={(symbol) => void remove(symbol)}
+        />
+      ));
+    // ティッカーと重ならない key にする
+    return cards.length > 0 ? [<h2 key={`section:${title}`}>{title}</h2>, ...cards] : [];
   };
 
   return (
@@ -88,15 +117,9 @@ function App() {
       {tickers?.length === 0 && (
         <p className="message">ティッカーを追加すると、ここに株価が表示されます</p>
       )}
+      {/* 保有状態を変えてもカードを作り直さないよう、見出しとカードを同じ階層に並べる */}
       <div className="cards">
-        {tickers?.map((ticker) => (
-          <TickerCard
-            key={ticker.symbol}
-            ticker={ticker}
-            range={range}
-            onDelete={(symbol) => void remove(symbol)}
-          />
-        ))}
+        {[...section("保有中", true), ...section("保有していない", false)]}
       </div>
     </main>
   );

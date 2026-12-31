@@ -3,7 +3,8 @@
 export const Ranges = ["5y", "1y", "3mo", "1mo", "7d", "1d"] as const;
 export type Range = (typeof Ranges)[number];
 
-export type Ticker = { symbol: string; name: string };
+/** held は保有中かどうか */
+export type Ticker = { symbol: string; name: string; held: boolean };
 
 /** time は UNIX 時間(秒) */
 export type PricePoint = { time: number; price: number };

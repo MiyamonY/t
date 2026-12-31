@@ -22,11 +22,15 @@ const parseSymbol = (value: string) => {
   return SymbolPattern.test(symbol) ? symbol : null;
 };
 
+type TickerRow = Omit<Ticker, "held"> & { held: number };
+
+const toTicker = (row: TickerRow): Ticker => ({ ...row, held: row.held === 1 });
+
 const listTickers = async (env: Env) => {
   const { results } = await env.DB.prepare(
-    "SELECT symbol, name FROM tickers ORDER BY id",
-  ).all<Ticker>();
-  return Response.json(results);
+    "SELECT symbol, name, held FROM tickers ORDER BY id",
+  ).all<TickerRow>();
+  return Response.json(results.map(toTicker));
 };
 
 const addTicker = async (env: Env, symbol: string) => {
@@ -34,11 +38,29 @@ const addTicker = async (env: Env, symbol: string) => {
   if (!found) return errorResponse(404, `${symbol} は見つかりませんでした`);
   if (found.currency !== "USD") return errorResponse(400, `${symbol} は米国株ではありません`);
 
-  const ticker: Ticker = { symbol, name: found.name };
-  await env.DB.prepare("INSERT INTO tickers (symbol, name) VALUES (?, ?) ON CONFLICT DO NOTHING")
-    .bind(ticker.symbol, ticker.name)
-    .run();
-  return Response.json(ticker);
+  // 登録済みなら、保有状態はそのまま返す
+  const row = await env.DB.prepare(
+    `INSERT INTO tickers (symbol, name) VALUES (?, ?)
+     ON CONFLICT (symbol) DO UPDATE SET name = excluded.name
+     RETURNING symbol, name, held`,
+  )
+    .bind(symbol, found.name)
+    .first<TickerRow>();
+  if (!row) throw new Error(`${symbol} を保存できませんでした`);
+  return Response.json(toTicker(row));
+};
+
+const updateTicker = async (env: Env, symbol: string, request: Request) => {
+  const body = await request.json<{ held?: unknown } | null>().catch(() => null);
+  if (typeof body?.held !== "boolean") {
+    return errorResponse(400, "保有状態が正しくありません");
+  }
+  const row = await env.DB.prepare(
+    "UPDATE tickers SET held = ? WHERE symbol = ? RETURNING symbol, name, held",
+  )
+    .bind(body.held ? 1 : 0, symbol)
+    .first<TickerRow>();
+  return row ? Response.json(toTicker(row)) : errorResponse(404, `${symbol} は登録されていません`);
 };
 
 const deleteTicker = async (env: Env, symbol: string) => {
@@ -78,6 +100,7 @@ const route = async (request: Request, env: Env) => {
       return Response.json(await loadEps(env.DB, symbol, env.SEC_CONTACT));
     }
     if (match[1] === "tickers" && method === "PUT") return addTicker(env, symbol);
+    if (match[1] === "tickers" && method === "PATCH") return updateTicker(env, symbol, request);
     if (match[1] === "tickers" && method === "DELETE") return deleteTicker(env, symbol);
   }
 

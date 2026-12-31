@@ -1,0 +1,2 @@
+-- 保有中なら 1
+ALTER TABLE tickers ADD COLUMN held INTEGER NOT NULL DEFAULT 0;

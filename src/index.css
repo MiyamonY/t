@@ -143,6 +143,15 @@ form button:disabled {
   gap: 16px;
 }
 
+.cards h2 {
+  grid-column: 1 / -1;
+  font-size: 1.125rem;
+}
+
+.cards .card + h2 {
+  margin-top: 16px;
+}
+
 .card {
   min-width: 0;
   padding: 16px;
@@ -158,10 +167,11 @@ form button:disabled {
 }
 
 .title {
+  flex: 1;
   min-width: 0;
 }
 
-.title h2 {
+.title h3 {
   font-size: 1rem;
 }
 
@@ -171,6 +181,24 @@ form button:disabled {
   font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.held {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  color: var(--text-sub);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.held input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--series);
 }
 
 .delete {

@@ -16,6 +16,15 @@ export const fetchTickers = async () => (await (await request("/api/tickers")).j
 export const addTicker = async (symbol: string) =>
   (await (await request(tickerPath(symbol), { method: "PUT" })).json()) as Ticker;
 
+export const updateHeld = async (symbol: string, held: boolean) =>
+  (await (
+    await request(tickerPath(symbol), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ held }),
+    })
+  ).json()) as Ticker;
+
 export const deleteTicker = async (symbol: string) => {
   await request(tickerPath(symbol), { method: "DELETE" });
 };
