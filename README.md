@@ -35,4 +35,4 @@ Cloudflare の Worker の Settings > Build で次のように設定する。
 
 - Build command: `pnpm run ci:build`
 - Deploy command: `pnpm run ci:deploy`
-- API token: 自動で作られるトークンと同じ権限に、D1 の編集を加えたもの
+- API token: D1 の編集権限を持つもの(`v` と共用)
