@@ -54,25 +54,42 @@ export const trailingEps = (
   return previous ? { eps: annual.val + current.val - previous.val, periodEnd } : none;
 };
 
-/** SEC から希薄化後の EPS の開示を取得する。開示がなければ空 */
-export const fetchEpsFacts = async (symbol: string, contact: string): Promise<Fact[]> => {
-  // SEC は、連絡先を含む User-Agent を求めている
-  const headers = { "User-Agent": `stock-chart ${contact}` };
+// SEC は、連絡先を含む User-Agent を求めている
+const requestHeaders = (contact: string) => ({ "User-Agent": `stock-chart ${contact}` });
 
-  const tickers = await fetch("https://www.sec.gov/files/company_tickers.json", {
-    headers,
+/** SEC での会社の番号(CIK)を、ティッカーから引けるようにして返す */
+export const fetchCiks = async (contact: string): Promise<Map<string, number>> => {
+  const response = await fetch("https://www.sec.gov/files/company_tickers.json", {
+    headers: requestHeaders(contact),
     // 全社分の一覧で大きく、ほとんど変わらない
     cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 86_400, "300-599": -1 } },
     signal: AbortSignal.timeout(10_000),
   });
-  if (!tickers.ok) throw new Error(`SEC の銘柄一覧が ${tickers.status} を返しました`);
-  const companies = await tickers.json<Record<string, { cik_str: number; ticker: string }>>();
-  const cik = Object.values(companies).find((company) => company.ticker === symbol)?.cik_str;
-  if (cik === undefined) return [];
+  if (!response.ok) throw new Error(`SEC の銘柄一覧が ${response.status} を返しました`);
+  const companies = await response.json<Record<string, { cik_str: number; ticker: string }>>();
+  return new Map(Object.values(companies).map((company) => [company.ticker, company.cik_str]));
+};
 
-  const response = await fetch(
+// SEC は、連絡先を含む User-Agent を求めている
+const requestSec = (url: string, contact: string) =>
+  fetch(url, {
+    headers: { "User-Agent": `stock-chart ${contact}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+
+/** SEC での会社の番号を調べる。全社分の大きな一覧を読むため、結果を保存して使い回すこと */
+export const fetchCik = async (symbol: string, contact: string) => {
+  const response = await requestSec("https://www.sec.gov/files/company_tickers.json", contact);
+  if (!response.ok) throw new Error(`SEC の銘柄一覧が ${response.status} を返しました`);
+  const companies = await response.json<Record<string, { cik_str: number; ticker: string }>>();
+  return Object.values(companies).find((company) => company.ticker === symbol)?.cik_str ?? null;
+};
+
+/** SEC から希薄化後の EPS の開示を取得する。開示がなければ空 */
+export const fetchEpsFacts = async (cik: number, contact: string): Promise<Fact[]> => {
+  const response = await requestSec(
     `https://data.sec.gov/api/xbrl/companyconcept/CIK${String(cik).padStart(10, "0")}/us-gaap/EarningsPerShareDiluted.json`,
-    { headers, signal: AbortSignal.timeout(10_000) },
+    contact,
   );
   if (response.status === 404) return [];
   if (!response.ok) throw new Error(`SEC の EPS が ${response.status} を返しました`);

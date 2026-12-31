@@ -1,6 +1,6 @@
 import { type ApiError, type Range, Ranges, type Ticker } from "../shared/api.ts";
 import { loadChart } from "./charts.ts";
-import { loadEps } from "./eps.ts";
+import { loadEps, refreshStaleEps } from "./eps.ts";
 import { fetchYahooChart } from "./yahoo.ts";
 
 const SymbolPattern = /^[A-Z][A-Z0-9-]{0,9}$/;
@@ -115,5 +115,9 @@ export default {
       console.error(error);
       return errorResponse(502, "データを取得できませんでした。時間をおいて再度お試しください");
     }
+  },
+
+  async scheduled(_controller, env) {
+    await refreshStaleEps(env.DB, env.SEC_CONTACT);
   },
 } satisfies ExportedHandler<Env>;

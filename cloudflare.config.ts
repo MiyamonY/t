@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import { z } from "zod/mini";
 import * as entrypoint from "./worker/index.ts" with { type: "cf-worker" };
 
@@ -45,6 +45,9 @@ export default defineConfig(({ mode }) => {
         DB: bindings.d1({ name: "t", id: env?.WORKER_D1_DATABASE_ID ?? LocalD1DatabaseId }),
         SEC_CONTACT: bindings.text(env?.WORKER_SEC_CONTACT ?? process.env.WORKER_SEC_CONTACT ?? ""),
       },
+      // EPS を毎日 1 回確認する。1 回の起動では一部の銘柄だけを処理するため、1 時間に分けて起動する。
+      // UTC の 11 時(日本時間の 20 時)は、米国市場が開く前にあたる
+      triggers: [triggers.scheduled({ schedule: "*/5 11 * * *" })],
       domains: env ? [env.WORKER_DOMAIN] : [],
       // Cloudflare Access を迂回されないよう、workers.dev の URL は無効にする
       workersDev: false,
