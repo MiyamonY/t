@@ -1,0 +1,337 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f9f9f9, #0b0b0b);
+  --surface: light-dark(#ffffff, #191919);
+  --text: light-dark(#191919, #efefef);
+  --text-sub: light-dark(#666666, #9c9c9c);
+  --border: light-dark(rgb(11 11 11 / 0.1), rgb(255 255 255 / 0.1));
+  --control-border: light-dark(#8a8a8a, #757575);
+  --grid: light-dark(#e7e7e7, #303030);
+  --axis: light-dark(#c2c2c2, #474747);
+  --series: light-dark(#257de0, #338ced);
+  --up: light-dark(#006c10, #53c556);
+  --down: light-dark(#c22f30, #f07a7a);
+
+  background: var(--page);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--series);
+  outline-offset: 2px;
+}
+
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 16px 0;
+}
+
+.ranges {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.ranges legend,
+.ranges input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ranges label {
+  padding: 5px 12px;
+  border-radius: 6px;
+  color: var(--text-sub);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ranges label:has(:checked) {
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.ranges label:has(:focus-visible) {
+  outline: 2px solid var(--series);
+  outline-offset: 2px;
+}
+
+form {
+  display: flex;
+  flex: 0 1 320px;
+  gap: 8px;
+}
+
+form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+form button,
+.message button {
+  padding: 6px 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  margin-bottom: 16px;
+  color: var(--down);
+}
+
+.message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  min-height: 200px;
+  color: var(--text-sub);
+  text-align: center;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  min-width: 0;
+}
+
+.title h2 {
+  font-size: 1rem;
+}
+
+.title p {
+  overflow: hidden;
+  color: var(--text-sub);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-sub);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.delete:hover {
+  background: var(--grid);
+  color: var(--text);
+}
+
+.content {
+  transition: opacity 0.15s;
+}
+
+.stale {
+  opacity: 0.5;
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.price span {
+  color: var(--text-sub);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.change {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+}
+
+.change.up {
+  color: var(--up);
+}
+
+.change.down {
+  color: var(--down);
+}
+
+.change span {
+  margin-left: 8px;
+  color: var(--text-sub);
+}
+
+.chart {
+  position: relative;
+  height: 200px;
+  touch-action: pan-y;
+}
+
+.chart svg {
+  position: absolute;
+  inset: 0;
+}
+
+.chart text {
+  fill: var(--text-sub);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  stroke: var(--grid);
+}
+
+.crosshair {
+  stroke: var(--axis);
+}
+
+.line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.area {
+  fill: var(--series);
+  opacity: 0.1;
+}
+
+.dot {
+  fill: var(--series);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  top: 8px;
+  display: grid;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tooltip span {
+  color: var(--text-sub);
+}
+
+details {
+  margin-top: 8px;
+  font-size: 0.8125rem;
+}
+
+summary {
+  width: fit-content;
+  color: var(--text-sub);
+  cursor: pointer;
+}
+
+.table {
+  max-height: 240px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+th:last-child,
+td:last-child {
+  text-align: right;
+}

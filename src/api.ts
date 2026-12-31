@@ -1,0 +1,26 @@
+import type { ApiError, Chart, Range, Ticker } from "../shared/api.ts";
+
+const request = async (path: string, init?: RequestInit) => {
+  const response = await fetch(path, init);
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as ApiError | null;
+    throw new Error(body?.error ?? "通信に失敗しました");
+  }
+  return response;
+};
+
+const tickerPath = (symbol: string) => `/api/tickers/${encodeURIComponent(symbol)}`;
+
+export const fetchTickers = async () => (await (await request("/api/tickers")).json()) as Ticker[];
+
+export const addTicker = async (symbol: string) =>
+  (await (await request(tickerPath(symbol), { method: "PUT" })).json()) as Ticker;
+
+export const deleteTicker = async (symbol: string) => {
+  await request(tickerPath(symbol), { method: "DELETE" });
+};
+
+export const fetchChart = async (symbol: string, range: Range, signal: AbortSignal) =>
+  (await (
+    await request(`/api/charts/${encodeURIComponent(symbol)}?range=${range}`, { signal })
+  ).json()) as Chart;
