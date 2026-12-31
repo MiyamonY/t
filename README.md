@@ -36,3 +36,6 @@ Cloudflare の Worker の Settings > Build で次のように設定する。
 - Build command: `pnpm run ci:build`
 - Deploy command: `pnpm run ci:deploy`
 - API token: D1 の編集権限を持つもの(`v` と共用)
+- Build variables: `WORKER_DOMAIN`、`WORKER_D1_DATABASE_ID`
+
+デプロイに必要な値は環境変数で渡し、リポジトリには載せない。手元からデプロイするときは `mise.local.toml` の `[env]` に書く。

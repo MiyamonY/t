@@ -13,7 +13,7 @@
     "typecheck": "tsc -b",
     "cf-typegen": "cf workers types",
     "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
-    "db:migrate:remote": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000",
+    "db:migrate:remote": "cf d1 migrations apply \"$WORKER_D1_DATABASE_ID\"",
     "lint": "vp lint",
     "format": "vp fmt",
     "format:check": "vp fmt --check"
@@ -31,7 +31,8 @@
     "cf": "^1.4.0",
     "typescript": "~7.1.2",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "zod": "^4.6.7"
   },
   "devEngines": {
     "packageManager": {
