@@ -4,14 +4,16 @@ import {
   type ExchangeRate,
   type Range,
   Ranges,
-  type Ticker,
 } from "../shared/api.ts";
 import { loadAllTimeHigh } from "./allTimeHigh.ts";
 import { loadChart } from "./charts.ts";
-import { loadEps, refreshStaleEps } from "./eps.ts";
+import { loadEps } from "./eps.ts";
 import { loadUsdJpy } from "./exchangeRate.ts";
 import { parseHoldings, saveHoldings } from "./holdings.ts";
-import { sendHoldingsReport } from "./holdingsReport.ts";
+import { processTasks } from "./taskConsumer.ts";
+import { enqueueEpsTasks, enqueueReportTasks } from "./taskProducer.ts";
+import type { Task } from "./tasks.ts";
+import { readTickers, TickerColumns, type TickerRow, toTicker } from "./tickers.ts";
 import { fetchYahooChart } from "./yahoo.ts";
 
 const SymbolPattern = /^[A-Z][A-Z0-9-]{0,9}$/;
@@ -33,31 +35,7 @@ const parseSymbol = (value: string) => {
   return SymbolPattern.test(symbol) ? symbol : null;
 };
 
-type TickerRow = {
-  symbol: string;
-  name: string;
-  held: number;
-  shares: number | null;
-  averageCost: number | null;
-};
-
-const TickerColumns = "symbol, name, held, shares, average_cost AS averageCost";
-
-const toTicker = ({ symbol, name, held, shares, averageCost }: TickerRow): Ticker => ({
-  symbol,
-  name,
-  held: held === 1,
-  holding: held === 1 && shares !== null && averageCost !== null ? { shares, averageCost } : null,
-});
-
-const readTickers = async (env: Env) => {
-  const { results } = await env.DB.prepare(
-    `SELECT ${TickerColumns} FROM tickers ORDER BY id`,
-  ).all<TickerRow>();
-  return results.map(toTicker);
-};
-
-const listTickers = async (env: Env) => Response.json(await readTickers(env));
+const listTickers = async (env: Env) => Response.json(await readTickers(env.DB));
 
 const addTicker = async (env: Env, symbol: string) => {
   const found = await fetchYahooChart(symbol, "1mo");
@@ -158,17 +136,22 @@ export default {
     }
   },
 
+  // タスクを積むだけにし、処理は queue で行う
   async scheduled(controller, env) {
     // cloudflare.config.ts の triggers と揃える
     switch (controller.cron) {
-      case "*/5 11 * * *":
-        await refreshStaleEps(env.DB, env.SEC_CONTACT);
+      case "0 11 * * *":
+        await enqueueEpsTasks(env.DB, env.TASKS);
         break;
       case "0 22 * * *":
-        await sendHoldingsReport(env.DB, await readTickers(env), env.DISCORD_WEBHOOK_URL);
+        await enqueueReportTasks(env.DB, env.TASKS);
         break;
       default:
         throw new Error(`${controller.cron} の処理がありません`);
     }
   },
-} satisfies ExportedHandler<Env>;
+
+  async queue(batch, env) {
+    await processTasks(env, batch.messages);
+  },
+} satisfies ExportedHandler<Env, Task>;

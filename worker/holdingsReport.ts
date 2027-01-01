@@ -4,17 +4,12 @@ import { renderChart } from "./chartImage.ts";
 import { loadChart } from "./charts.ts";
 import { loadUsdJpy } from "./exchangeRate.ts";
 
-// Discord が 1 つのメッセージで受け付ける埋め込みと添付ファイルの数
-const MaxEmbeds = 10;
+// 通知音を鳴らさずに送る、Discord のメッセージのフラグ
+const SuppressNotifications = 1 << 12;
 const Colors = { up: 0x0aac23, down: 0xdc3c3d };
 
-/** today は 1 日、quarter は 3 ヶ月のチャート。quarter と全期間の最高値は、取得できなければ null */
-type Quote = {
-  ticker: Ticker;
-  today: Chart;
-  quarter: Chart | null;
-  allTimeHigh: number | null;
-};
+/** today は 1 日のチャート */
+type Quote = { ticker: Ticker; today: Chart };
 
 type Embed = {
   title: string;
@@ -67,13 +62,18 @@ const summarize = (quotes: Quote[], failed: string[], usdJpy: number): Embed => 
     description: lines.join("\n"),
     color: colorOf(total.value - total.cost),
     footer: {
-      text: `1ドル = ${usd.format(usdJpy)}円で換算 ・ グラフは3ヶ月、破線は取得単価(灰)と全期間の最高値(白)`,
+      text: `1ドル = ${usd.format(usdJpy)}円で換算 ・ 銘柄ごとのグラフは3ヶ月、破線は取得単価(灰)と全期間の最高値(白)`,
     },
   };
 };
 
-const describeQuote = async (quote: Quote, usdJpy: number) => {
-  const { ticker, today, quarter, allTimeHigh } = quote;
+/** quarter は 3 ヶ月のチャート。quarter と全期間の最高値は、取得できなければ null */
+const describeQuote = async (
+  { ticker, today }: Quote,
+  quarter: Chart | null,
+  allTimeHigh: number | null,
+  usdJpy: number,
+) => {
   const { holding, symbol } = ticker;
   const lines = [];
   const profit = holding ? holding.shares * (today.price - holding.averageCost) : null;
@@ -110,18 +110,17 @@ const describeQuote = async (quote: Quote, usdJpy: number) => {
   return { embed, file: image && { name: `${symbol}.png`, image } };
 };
 
-const post = async (webhookUrl: string, items: Awaited<ReturnType<typeof describeQuote>>[]) => {
+const post = async (
+  webhookUrl: string,
+  { embed, file }: { embed: Embed; file: { name: string; image: Blob } | null },
+  flags = 0,
+) => {
   const form = new FormData();
   form.set(
     "payload_json",
-    JSON.stringify({
-      embeds: items.map((item) => item.embed),
-      allowed_mentions: { parse: [] },
-    }),
+    JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] }, flags }),
   );
-  for (const [i, { file }] of items.entries()) {
-    if (file) form.set(`files[${i}]`, file.image, file.name);
-  }
+  if (file) form.set("files[0]", file.image, file.name);
   const response = await fetch(webhookUrl, {
     method: "POST",
     body: form,
@@ -131,46 +130,61 @@ const post = async (webhookUrl: string, items: Awaited<ReturnType<typeof describ
   if (!response.ok) throw new Error(`Discord が ${response.status} を返しました`);
 };
 
-/** 保有中の銘柄の損益と 3 ヶ月のグラフを Discord に送る */
-export const sendHoldingsReport = async (
+const requireWebhookUrl = (webhookUrl: string | undefined) => {
+  if (!webhookUrl) throw new Error("DISCORD_WEBHOOK_URL が設定されていません");
+  return webhookUrl;
+};
+
+const loadOrNull = (db: D1Database, symbol: string, range: Range) =>
+  loadChart(db, symbol, range).catch((error: unknown) => {
+    console.error(symbol, error);
+    return null;
+  });
+
+/** 保有株の合計の損益を Discord に送る */
+export const sendTotalReport = async (
   db: D1Database,
   tickers: Ticker[],
   webhookUrl: string | undefined,
 ) => {
-  if (!webhookUrl) throw new Error("DISCORD_WEBHOOK_URL が設定されていません");
+  const url = requireWebhookUrl(webhookUrl);
   const held = tickers.filter((ticker) => ticker.held);
   if (held.length === 0) return;
 
-  const load = (symbol: string, range: Range) =>
-    loadChart(db, symbol, range).catch((error: unknown) => {
-      console.error(symbol, error);
-      return null;
-    });
   const usdJpy = await loadUsdJpy(db);
   const quotes: Quote[] = [];
   const failed: string[] = [];
   await Promise.all(
     held.map(async (ticker) => {
-      const [today, quarter, savedHigh] = await Promise.all([
-        load(ticker.symbol, "1d"),
-        load(ticker.symbol, "3mo"),
-        loadAllTimeHigh(db, ticker.symbol),
-      ]);
-      if (!today) {
-        failed.push(ticker.symbol);
-        return;
-      }
-      // 保存した後に更新された最高値は、今の株価から補う
-      const allTimeHigh = savedHigh === null ? null : Math.max(savedHigh, today.price);
-      quotes.push({ ticker, today, quarter, allTimeHigh });
+      const today = await loadOrNull(db, ticker.symbol, "1d");
+      if (today) quotes.push({ ticker, today });
+      else failed.push(ticker.symbol);
     }),
   );
-  quotes.sort((a, b) => shares(b) * b.today.price - shares(a) * a.today.price);
+  await post(url, { embed: summarize(quotes, failed, usdJpy), file: null });
+};
 
-  // グラフの作成中に CPU 時間の上限に達しても合計は届くよう、先に送る
-  await post(webhookUrl, [{ embed: summarize(quotes, failed, usdJpy), file: null }]);
-  for (let i = 0; i < quotes.length; i += MaxEmbeds) {
-    const items = quotes.slice(i, i + MaxEmbeds).map((quote) => describeQuote(quote, usdJpy));
-    await post(webhookUrl, await Promise.all(items));
-  }
+/** 1 銘柄の損益と 3 ヶ月のグラフを Discord に送る */
+export const sendHoldingReport = async (
+  db: D1Database,
+  ticker: Ticker,
+  webhookUrl: string | undefined,
+) => {
+  const url = requireWebhookUrl(webhookUrl);
+  const { symbol } = ticker;
+  const [usdJpy, today, quarter, savedHigh] = await Promise.all([
+    loadUsdJpy(db),
+    loadChart(db, symbol, "1d"),
+    loadOrNull(db, symbol, "3mo"),
+    loadAllTimeHigh(db, symbol),
+  ]);
+  if (!today) throw new Error(`${symbol} の株価が見つかりませんでした`);
+  // 保存した後に更新された最高値は、今の株価から補う
+  const allTimeHigh = savedHigh === null ? null : Math.max(savedHigh, today.price);
+  // 銘柄の数だけ通知音が鳴らないようにする。合計の通知では鳴る
+  await post(
+    url,
+    await describeQuote({ ticker, today }, quarter, allTimeHigh, usdJpy),
+    SuppressNotifications,
+  );
 };

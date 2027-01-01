@@ -2,13 +2,8 @@ import type { Eps } from "../shared/api.ts";
 import { fetchCik, fetchEpsFacts, trailingEps } from "./sec.ts";
 import { fetchSplits } from "./yahoo.ts";
 
-// 前日の確認から 24 時間たつ前に起動しても対象になるよう、短めにする
-const RefreshSeconds = 20 * 60 * 60;
-// 無料プランの CPU 時間(10ms)と外部へのリクエスト数(50 回)に収まる件数
-const RefreshBatchSize = 5;
-
 /** 開示を取得して保存する。knownCik は、調べたことがなければ null */
-const refreshEps = async (
+const fetchAndSaveEps = async (
   db: D1Database,
   symbol: string,
   knownCik: number | null,
@@ -40,26 +35,14 @@ export const loadEps = async (db: D1Database, symbol: string, contact: string): 
     .prepare("SELECT symbol, eps, period_end AS periodEnd FROM eps WHERE symbol = ?")
     .bind(symbol)
     .first<Eps>();
-  return saved ?? refreshEps(db, symbol, null, contact);
+  return saved ?? fetchAndSaveEps(db, symbol, null, contact);
 };
 
-/** その日まだ確認していない銘柄の EPS を、古い順に一部だけ更新する */
-export const refreshStaleEps = async (db: D1Database, contact: string) => {
-  const { results } = await db
-    .prepare(
-      `SELECT tickers.symbol, eps.cik FROM tickers LEFT JOIN eps USING (symbol)
-       WHERE eps.fetched_at IS NULL OR eps.fetched_at < ?
-       ORDER BY eps.fetched_at LIMIT ?`,
-    )
-    .bind(Math.floor(Date.now() / 1000) - RefreshSeconds, RefreshBatchSize)
-    .all<{ symbol: string; cik: number | null }>();
-
-  for (const { symbol, cik } of results) {
-    try {
-      await refreshEps(db, symbol, cik, contact);
-    } catch (error) {
-      // 前の値を残し、次の起動でもう一度試す
-      console.error(`${symbol} の EPS を更新できませんでした`, error);
-    }
-  }
+/** 保存済みの EPS を最新の開示で更新する。失敗したときは前の値が残る */
+export const refreshEps = async (db: D1Database, symbol: string, contact: string) => {
+  const cik = await db
+    .prepare("SELECT cik FROM eps WHERE symbol = ?")
+    .bind(symbol)
+    .first<number>("cik");
+  await fetchAndSaveEps(db, symbol, cik, contact);
 };
