@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Chart, ChartWithHigh, Eps, Holding, Range, Ticker } from "../shared/api.ts";
 import { fetchChart, fetchEps } from "./api.ts";
 import {
@@ -23,24 +23,20 @@ type Props = {
   onDelete: (symbol: string) => void;
 };
 
-/** base からの増減。children はその説明 */
-function Delta({ diff, base, children }: { diff: number; base: number; children: ReactNode }) {
-  const direction = diff > 0 ? "up" : diff < 0 ? "down" : "flat";
-  const mark = { up: "▲ ", down: "▼ ", flat: "" }[direction];
-  return (
-    <p className={`change ${direction}`}>
-      {`${mark}${formatSigned(diff)}${base > 0 ? ` (${formatPercent(diff / base)})` : ""}`}
-      <span>{children}</span>
-    </p>
-  );
-}
+const directionOf = (diff: number) => (diff > 0 ? "up" : diff < 0 ? "down" : "flat");
+const Marks = { up: "▲ ", down: "▼ ", flat: "" };
+/** base に対する増減の割合 */
+const ratio = (diff: number, base: number) => (base > 0 ? ` (${formatPercent(diff / base)})` : "");
 
 /** 基準の値からの騰落 */
 function Change({ chart }: { chart: Chart }) {
+  const diff = chart.price - chart.basePrice;
+  const direction = directionOf(diff);
   return (
-    <Delta diff={chart.price - chart.basePrice} base={chart.basePrice}>
-      {chart.range === "1d" ? "前日比" : RangeLabels[chart.range]}
-    </Delta>
+    <p className={`change ${direction}`}>
+      {`${Marks[direction]}${formatSigned(diff)}${ratio(diff, chart.basePrice)}`}
+      <span>{chart.range === "1d" ? "前日比" : RangeLabels[chart.range]}</span>
+    </p>
   );
 }
 
@@ -50,6 +46,7 @@ type PositionProps = { holding: Holding; price: number; usdJpy: number | null };
 function Position({ holding, price, usdJpy }: PositionProps) {
   const { shares, averageCost } = holding;
   const profit = shares * (price - averageCost);
+  const direction = directionOf(profit);
   return (
     <div className="position">
       <dl className="valuation">
@@ -66,9 +63,15 @@ function Position({ holding, price, usdJpy }: PositionProps) {
           <dd>{formatPrice(shares * price)}</dd>
         </div>
       </dl>
-      <Delta diff={profit} base={shares * averageCost}>
-        評価損益{usdJpy !== null && <strong>{formatSignedYen(profit * usdJpy)}</strong>}
-      </Delta>
+      <p className={`profit ${direction}`}>
+        <span>評価損益</span>
+        <strong>
+          {Marks[direction]}
+          {/* 為替レートを取得できないときは、割合だけを表示する */}
+          {usdJpy !== null && formatSignedYen(profit * usdJpy)}
+          {ratio(profit, shares * averageCost)}
+        </strong>
+      </p>
     </div>
   );
 }

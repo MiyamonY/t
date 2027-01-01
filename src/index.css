@@ -279,11 +279,13 @@ form button:disabled {
   font-size: 0.875rem;
 }
 
-.change.up {
+.change.up,
+.profit.up {
   color: var(--up);
 }
 
-.change.down {
+.change.down,
+.profit.down {
   color: var(--down);
 }
 
@@ -312,9 +314,14 @@ form button:disabled {
   font-weight: 600;
 }
 
-.change strong {
-  margin-left: 8px;
-  color: var(--text);
+.profit {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+}
+
+.profit span {
+  margin-right: 8px;
+  color: var(--text-sub);
 }
 
 .position .valuation {
