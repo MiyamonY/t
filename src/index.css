@@ -47,6 +47,31 @@ h1 {
   font-size: 1.5rem;
 }
 
+.tabs {
+  display: flex;
+  gap: 24px;
+  margin: 8px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+  margin-bottom: -1px;
+  padding: 8px 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-sub);
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  color: var(--text);
+}
+
+.tabs a[aria-current] {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 600;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -90,6 +115,15 @@ h1 {
 .ranges label:has(:focus-visible) {
   outline: 2px solid var(--series);
   outline-offset: 2px;
+}
+
+.toolbar select {
+  padding: 6px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 
 form {
@@ -326,6 +360,131 @@ form button:disabled {
 
 .position .valuation {
   margin-bottom: 0;
+}
+
+.lead {
+  margin-bottom: 16px;
+  color: var(--text-sub);
+  font-size: 0.875rem;
+}
+
+.lead span {
+  display: inline-block;
+  margin-left: 12px;
+  font-size: 0.75rem;
+}
+
+.rankings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  gap: 16px;
+}
+
+.rankings h2 {
+  font-size: 1.125rem;
+}
+
+.summary {
+  margin-bottom: 12px;
+  color: var(--text-sub);
+  font-size: 0.8125rem;
+}
+
+.summary strong {
+  margin-right: 12px;
+  color: var(--text);
+}
+
+.ranking {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.ranking li {
+  display: grid;
+  grid-template-columns: 10em 1fr 4.5em;
+  align-items: center;
+  gap: 8px;
+}
+
+.ranking small {
+  margin-left: 6px;
+  color: var(--text-sub);
+  font-size: 0.6875rem;
+}
+
+.ranking .name {
+  white-space: nowrap;
+}
+
+.ranking button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--axis);
+  text-underline-offset: 3px;
+}
+
+.ranking button:hover {
+  text-decoration-color: currentcolor;
+}
+
+.ranking .benchmark {
+  font-weight: 600;
+}
+
+.track {
+  position: relative;
+  height: 20px;
+}
+
+.bar,
+.zero {
+  position: absolute;
+}
+
+.bar {
+  top: 4px;
+  bottom: 4px;
+}
+
+.bar.up {
+  border-radius: 0 4px 4px 0;
+  background: var(--up);
+}
+
+.bar.down {
+  border-radius: 4px 0 0 4px;
+  background: var(--down);
+}
+
+.benchmark .bar {
+  background: var(--text-sub);
+}
+
+.zero {
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--axis);
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.value.up {
+  color: var(--up);
+}
+
+.value.down {
+  color: var(--down);
 }
 
 .chart {

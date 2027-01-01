@@ -5,6 +5,7 @@ import type {
   ExchangeRate,
   ImportedHolding,
   Range,
+  SectorReport,
   Ticker,
 } from "../shared/api.ts";
 
@@ -49,6 +50,9 @@ export const fetchChart = async (symbol: string, range: Range, signal: AbortSign
 
 export const fetchEps = async (symbol: string, signal: AbortSignal) =>
   (await (await request(`/api/eps/${encodeURIComponent(symbol)}`, { signal })).json()) as Eps;
+
+export const fetchSectorReport = async (signal: AbortSignal) =>
+  (await (await request("/api/sectors", { signal })).json()) as SectorReport;
 
 /** 1 米ドルあたりの円 */
 export const fetchUsdJpy = async () =>

@@ -10,6 +10,7 @@ import { loadChart } from "./charts.ts";
 import { loadEps } from "./eps.ts";
 import { loadUsdJpy } from "./exchangeRate.ts";
 import { parseHoldings, saveHoldings } from "./holdings.ts";
+import { loadSectorReport } from "./sectors.ts";
 import { processTasks } from "./taskConsumer.ts";
 import { enqueueEpsTasks, enqueueReportTasks } from "./taskProducer.ts";
 import type { Task } from "./tasks.ts";
@@ -105,6 +106,9 @@ const route = async (request: Request, env: Env) => {
   if (url.pathname === "/api/tickers" && method === "GET") return listTickers(env);
   if (url.pathname === "/api/usd-jpy" && method === "GET") {
     return Response.json({ rate: await loadUsdJpy(env.DB) } satisfies ExchangeRate);
+  }
+  if (url.pathname === "/api/sectors" && method === "GET") {
+    return Response.json(await loadSectorReport(env.DB));
   }
   if (url.pathname === "/api/holdings" && method === "PUT") return importHoldings(env, request);
 

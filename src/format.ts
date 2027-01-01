@@ -1,4 +1,4 @@
-import type { Range } from "../shared/api.ts";
+import type { Range, Span } from "../shared/api.ts";
 
 export const RangeLabels: Record<Range, string> = {
   "5y": "5年",
@@ -7,6 +7,13 @@ export const RangeLabels: Record<Range, string> = {
   "1mo": "1ヶ月",
   "7d": "7日",
   "1d": "1日",
+};
+
+export const SpanLabels: Record<Span, string> = {
+  "1w": "1週間",
+  "2w": "2週間",
+  "1mo": "1ヶ月",
+  "3mo": "3ヶ月",
 };
 
 const twoDigits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
@@ -77,6 +84,8 @@ const axisFormats: Record<Range, Intl.DateTimeFormat> = {
   "7d": monthDay,
   "1d": hourMinute,
 };
+
+export const formatDay = (time: number) => monthDay.format(new Date(time * 1000));
 
 export const formatAxisTime = (time: number, range: Range) =>
   axisFormats[range].format(new Date(time * 1000));

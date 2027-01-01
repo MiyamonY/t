@@ -1,4 +1,4 @@
-import type { Chart, Range } from "../shared/api.ts";
+import type { Chart, PricePoint, Range } from "../shared/api.ts";
 
 const Intervals: Record<Range, string> = {
   "5y": "1wk",
@@ -34,19 +34,57 @@ type YahooResponse = {
   };
 };
 
-const requestChart = async (symbol: string, params: Record<string, string>) => {
-  const url = new URL(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`,
-  );
-  url.search = new URLSearchParams(params).toString();
-
+const request = async (url: URL) => {
   const response = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0" },
     signal: AbortSignal.timeout(10_000),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Yahoo Finance が ${response.status} を返しました`);
-  return (await response.json<YahooResponse>()).chart.result?.[0] ?? null;
+  return response;
+};
+
+const requestChart = async (symbol: string, params: Record<string, string>) => {
+  const url = new URL(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`,
+  );
+  url.search = new URLSearchParams(params).toString();
+
+  const response = await request(url);
+  return (await response?.json<YahooResponse>())?.chart.result?.[0] ?? null;
+};
+
+// 1 回のリクエストで指定できる銘柄の数
+const MaxSymbols = 20;
+
+type SparkResponse = Record<string, { timestamp?: number[]; close?: (number | null)[] } | null>;
+
+/** 直近 6 ヶ月の日ごとの終値をまとめて取得する。取引時間中は、最後の値が今の株価になる */
+export const fetchDailyCloses = async (symbols: string[]) => {
+  const chunks = Array.from({ length: Math.ceil(symbols.length / MaxSymbols) }, (_, i) =>
+    symbols.slice(i * MaxSymbols, (i + 1) * MaxSymbols),
+  );
+  const closes = new Map<string, PricePoint[]>();
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const url = new URL("https://query1.finance.yahoo.com/v8/finance/spark");
+      url.search = new URLSearchParams({
+        symbols: chunk.join(","),
+        range: "6mo",
+        interval: "1d",
+      }).toString();
+      const response = await request(url);
+      const found = (await response?.json<SparkResponse>()) ?? {};
+      for (const [symbol, item] of Object.entries(found)) {
+        const points = (item?.timestamp ?? []).flatMap((time, i) => {
+          const price = item?.close?.[i];
+          return price == null ? [] : [{ time, price }];
+        });
+        closes.set(symbol, points);
+      }
+    }),
+  );
+  return closes;
 };
 
 /** 直近 2 年の株式分割を取得する */

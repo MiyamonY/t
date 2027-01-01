@@ -46,4 +46,20 @@ export type Eps = {
 /** rate は 1 米ドルあたりの円 */
 export type ExchangeRate = { rate: number };
 
+/** セクターと業種の騰落率を見る期間 */
+export const Spans = ["1w", "2w", "1mo", "3mo"] as const;
+export type Span = (typeof Spans)[number];
+
+/** symbol は値動きを調べる ETF。changes は 0.01 が 1% */
+export type Performance = { symbol: string; name: string; changes: Record<Span, number> };
+
+export type SectorReport = {
+  /** 取得した時刻。UNIX 時間(秒) */
+  fetchedAt: number;
+  /** 騰落の基準にした取引日。UNIX 時間(秒) */
+  since: Record<Span, number>;
+  benchmark: Performance;
+  sectors: (Performance & { industries: Performance[] })[];
+};
+
 export type ApiError = { error: string };
